@@ -150,6 +150,44 @@ app.get('/api/submissions', (req, res) => {
   }
 });
 
+app.delete('/api/submissions/:id', (req, res) => {
+  if (!isEditor(req)) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+
+  const { season, map } = req.body || {};
+  const seasonDirectory = getSeasonDirectory(season);
+  if (!seasonDirectory || !fs.existsSync(seasonDirectory) || !isValidMap(map)
+      || !/^[\w-]{1,80}$/.test(req.params.id)) {
+    return res.status(400).json({ error: 'Invalid map, season, or submission ID' });
+  }
+
+  const submissionsPath = path.join(SUBMISSIONS_DIR, season, `${map}-submissions.json`);
+  try {
+    if (!fs.existsSync(submissionsPath)) {
+      return res.status(404).json({ error: 'Submission not found' });
+    }
+
+    const submissions = JSON.parse(fs.readFileSync(submissionsPath, 'utf8'));
+    if (!Array.isArray(submissions)) {
+      return res.status(500).json({ error: 'Submission store is invalid' });
+    }
+    const submissionIndex = submissions.findIndex((item) => String(item.id) === req.params.id);
+    if (submissionIndex === -1) {
+      return res.status(404).json({ error: 'Submission not found' });
+    }
+
+    submissions.splice(submissionIndex, 1);
+    const tempPath = `${submissionsPath}.${process.pid}.${crypto.randomUUID()}.tmp`;
+    fs.writeFileSync(tempPath, JSON.stringify(submissions, null, 2), 'utf8');
+    fs.renameSync(tempPath, submissionsPath);
+    return res.json({ ok: true });
+  } catch (e) {
+    console.error(e);
+    return res.status(500).json({ error: 'Could not delete submission' });
+  }
+});
+
 app.post('/api/submissions/:id/approve', (req, res) => {
   if (!isEditor(req)) {
     return res.status(401).json({ error: 'Unauthorized' });
