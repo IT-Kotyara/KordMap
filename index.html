@@ -5,16 +5,19 @@
     <link rel="icon" href="favicon.ico" type="image/x-icon">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>Карта документов Kord Breach</title>
+    <link rel="preload" as="image" href="kord_mtdv.webp" fetchpriority="high">
     <style>
         @font-face {
             font-family: Bender;
             src: url(Bender.woff);
             font-weight: normal;
+            font-display: swap;
         }
         @font-face {
             font-family: Bender;
             src: url(Bender-Bold.woff);
             font-weight: bold;
+            font-display: swap;
         }
 
         * {
@@ -42,18 +45,18 @@
             --safe-top: env(safe-area-inset-top, 0px);
         }
         :root[data-season="untar"] {
-            --bg-base: #081522;
-            --bg-panel: #102437;
-            --bg-card: #18364d;
-            --bg-hover: #214b67;
-            --border: #38617a;
-            --text-main: #d7e7ef;
-            --text-muted: #9ab5c5;
-            --accent: #65b9e8;
-            --accent-hover: #92d2f3;
-            --accent-dim: rgba(101, 185, 232, 0.18);
-            --btn-success: #285d78;
-            --btn-success-hover: #347495;
+            --bg-base: #061225;
+            --bg-panel: #0a1d3a;
+            --bg-card: #12335f;
+            --bg-hover: #1b4a82;
+            --border: #456b9a;
+            --text-main: #f7fbff;
+            --text-muted: #c5d6ec;
+            --accent: #eaf5ff;
+            --accent-hover: #ffffff;
+            --accent-dim: rgba(127, 181, 240, 0.2);
+            --btn-success: #174b81;
+            --btn-success-hover: #2164a5;
         }
 
         html, body {
@@ -801,6 +804,22 @@
         }
         .season-selection[hidden],
         .map-selection[hidden] { display: none !important; }
+        .controls[hidden] { display: none !important; }
+        .season-back-button {
+            align-self: flex-start;
+            margin: 0 0 8px 16px;
+            padding: 10px 14px;
+            border: 1px solid var(--border);
+            border-radius: 3px;
+            background: rgba(12, 16, 20, 0.86);
+            color: #fff;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .season-back-button:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
 
         .sheet-backdrop {
             display: none;
@@ -1214,6 +1233,7 @@
             </div>
         </section>
         <section class="map-selection" id="map-selection" hidden>
+        <button type="button" class="season-back-button" onclick="returnToSeasonSelection()">← Выбрать сезон</button>
         <h1>Выберите карту</h1>
         <div class="map-grid">
             <div class="map-card" onclick="initMap('таможня')">Таможня</div>
@@ -1270,7 +1290,7 @@
                     <button type="button" onclick="editorLogout()">Выйти</button>
                 </div>
             </div>
-            <div class="controls" id="editor-controls">
+            <div class="controls" id="editor-controls" hidden>
                 <div class="mode-row">
                     <button class="mode-btn active" data-mode="VIEW" id="mode-view" onclick="setMode('VIEW')">Просмотр</button>
                     <button class="mode-btn" data-mode="ADD" id="mode-add" onclick="setMode('ADD')">Добавить</button>
@@ -1481,7 +1501,8 @@
             const selectedSeason = currentSeason;
             const backgroundName = `${selectedSeason.toLocaleLowerCase().trim().replace(/\s+/g, '-')}_mtdv.webp`;
             mapSelector.style.backgroundImage = "url('kord_mtdv.webp')";
-            if (selectedSeason.toLocaleLowerCase() !== 'kord breach') {
+            if (selectedSeason.toLocaleLowerCase() !== 'kord breach'
+                && selectedSeason.toLocaleLowerCase() !== 'untar') {
                 const background = new Image();
                 background.onload = () => {
                     if (currentSeason === selectedSeason) {
@@ -1542,6 +1563,13 @@
             seasonSelection.hidden = true;
             mapSelection.hidden = false;
             loadMapCardMeta();
+        }
+
+        function returnToSeasonSelection() {
+            mapSelection.hidden = true;
+            seasonSelection.hidden = false;
+            mapCardObserver?.disconnect();
+            mapSelector.scrollTop = 0;
         }
 
         document.addEventListener('click', (event) => {
@@ -1633,56 +1661,102 @@
             }
         }
 
-        async function loadMapCardMeta() {
-            const cards = document.querySelectorAll('.map-card');
-
-            await Promise.all(Array.from(cards).map(async (card) => {
-                const onclickAttr = card.getAttribute('onclick') || '';
-                const match = onclickAttr.match(/initMap\(\s*['"]([^'"]+)['"]\s*\)/);
-                if (!match) return;
-
-                const mapName = match[1];
-                const baseLabel = card.textContent.trim().replace(/\s*\(\d+\)\s*$/, '');
-
-                let count = 0;
-                const icons = new Set();
-
-                try {
-                    const query = new URLSearchParams({ season: currentSeason, map: mapName });
-                    const res = await fetch(`/api/points?${query}`);
-                    if (res.ok) {
-                        const data = await res.json();
-                        const points = Array.isArray(data.points) ? data.points : [];
-                        count = points.length;
-                        points.forEach(p => {
-                            if (p.iconType) icons.add(p.iconType);
-                        });
-                    }
-                } catch {}
-
-                card.innerHTML = '';
-
-                const nameEl = document.createElement('div');
-                nameEl.className = 'map-card-name';
-                nameEl.textContent = `${baseLabel} (${count})`;
-                card.appendChild(nameEl);
-
-                const iconsEl = document.createElement('div');
-                iconsEl.className = 'map-card-icons';
-                Array.from(icons).sort().forEach(type => {
-                    const img = document.createElement('img');
-                    img.src = `icons/${type} noicon.webp`;
-                    img.alt = type;
-                    img.title = type;
-                    img.onerror = () => img.remove();
-                    iconsEl.appendChild(img);
+        let mapCardObserver = null;
+        function loadMapCardMeta() {
+            mapCardObserver?.disconnect();
+            const cards = Array.from(document.querySelectorAll('.map-card'));
+            cards.forEach((card) => {
+                if (!card.dataset.baseLabel) {
+                    card.dataset.baseLabel = (card.querySelector('.map-card-name')?.textContent || card.textContent)
+                        .trim().replace(/\s*\(\d+\)\s*$/, '');
+                }
+            });
+            if (!('IntersectionObserver' in window)) {
+                cards.forEach(loadMapCardMetaForCard);
+                return;
+            }
+            mapCardObserver = new IntersectionObserver((entries, observer) => {
+                entries.forEach((entry) => {
+                    if (!entry.isIntersecting) return;
+                    observer.unobserve(entry.target);
+                    loadMapCardMetaForCard(entry.target);
                 });
-                card.appendChild(iconsEl);
-            }));
+            }, { root: mapSelector, rootMargin: '250px 0px' });
+            cards.forEach((card) => mapCardObserver.observe(card));
+        }
+
+        async function loadMapCardMetaForCard(card) {
+            const match = (card.getAttribute('onclick') || '').match(/initMap\(\s*['"]([^'"]+)['"]\s*\)/);
+            if (!match) return;
+
+            const mapName = match[1];
+            const baseLabel = card.dataset.baseLabel;
+            if (card.dataset.loadedSeason === currentSeason) return;
+
+            const season = currentSeason;
+            let count = 0;
+            const icons = new Set();
+            try {
+                const query = new URLSearchParams({ season, map: mapName });
+                const res = await fetch(`/api/points?${query}`);
+                if (res.ok) {
+                    const data = await res.json();
+                    const points = Array.isArray(data.points) ? data.points : [];
+                    count = points.length;
+                    points.forEach(point => {
+                        if (point.iconType) icons.add(point.iconType);
+                    });
+                }
+            } catch (error) {
+                console.error(`Could not load map preview data for ${mapName}`, error);
+            }
+
+            if (!card.isConnected || currentSeason !== season) return;
+            card.dataset.loadedSeason = season;
+            card.replaceChildren();
+
+            const nameEl = document.createElement('div');
+            nameEl.className = 'map-card-name';
+            nameEl.textContent = `${baseLabel} (${count})`;
+            card.appendChild(nameEl);
+
+            const iconsEl = document.createElement('div');
+            iconsEl.className = 'map-card-icons';
+            Array.from(icons).sort().forEach(type => {
+                const img = document.createElement('img');
+                img.src = `icons/${type} noicon.webp`;
+                img.alt = type;
+                img.title = type;
+                img.loading = 'lazy';
+                img.decoding = 'async';
+                img.onerror = () => img.remove();
+                iconsEl.appendChild(img);
+            });
+            card.appendChild(iconsEl);
+
+            if (card.dataset.backgroundLoaded !== 'true') {
+                const imageName = mapName.toLocaleLowerCase();
+                const url = `map/${imageName}/${imageName}.webp`;
+                const image = new Image();
+                image.decoding = 'async';
+                image.onload = () => {
+                    if (!card.isConnected) return;
+                    card.style.backgroundImage = `url('${url}')`;
+                    card.classList.add('has-bg');
+                    card.dataset.backgroundLoaded = 'true';
+                };
+                image.onerror = () => {
+                    card.style.backgroundImage = 'none';
+                    card.classList.add('missing-bg');
+                    card.dataset.backgroundLoaded = 'true';
+                };
+                image.src = url;
+            }
         }
 
         // 1. Initialization
         async function initMap(mapName) {
+            mapCardObserver?.disconnect();
             currentMap = mapName;
             pointsData = [];
             const title = mapName.charAt(0).toLowerCase() + mapName.slice(1);
@@ -1698,9 +1772,23 @@
 
             let availableFloors = [];
 
+            const [response, dataResponse, pointsResponse] = await Promise.all([
+                fetch(svgPath).catch((error) => {
+                    console.error(`Could not load map SVG for ${mapName}`, error);
+                    return null;
+                }),
+                fetch(jsonPath).catch((error) => {
+                    console.error(`Could not load map configuration for ${mapName}`, error);
+                    return null;
+                }),
+                fetch(pointsPath).catch((error) => {
+                    console.error(`Could not load points for ${mapName}`, error);
+                    return null;
+                })
+            ]);
+
             try {
-                const response = await fetch(svgPath);
-                if (!response.ok) throw new Error('SVG file not found');
+                if (!response?.ok) throw new Error('SVG file not found');
                 mapWrapper.innerHTML = await response.text();
             } catch (error) {
                 mapWrapper.innerHTML = `<div style="padding:20px; text-align:center;"><h2 style="color:var(--btn-danger);">Signal Lost</h2><p>${error.message}</p></div>`;
@@ -1710,8 +1798,7 @@
             const svgElement = mapWrapper.querySelector('svg');
 
             try {
-                const dataResponse = await fetch(jsonPath);
-                if (dataResponse.ok) {
+                if (dataResponse?.ok) {
                     const parsedData = await dataResponse.json();
                     if (Array.isArray(parsedData)) {
                         availableIcons = parsedData;
@@ -1730,8 +1817,7 @@
             setupPanAndZoom(svgElement);
 
             try {
-                const pointsResponse = await fetch(pointsPath);
-                if (pointsResponse.ok) {
+                if (pointsResponse?.ok) {
                     const parsedPoints = await pointsResponse.json();
                     if (parsedPoints.points) {
                         pointsData = parsedPoints.points;
@@ -2841,34 +2927,19 @@
             closeViewer();
         }
 
-        document.querySelectorAll('.map-card').forEach(card => {
-            const onclickAttr = card.getAttribute('onclick') || '';
-            const match = onclickAttr.match(/initMap\(\s*['"]([^'"]+)['"]\s*\)/);
-            if (!match) {
-                card.classList.add('missing-bg');
-                return;
-            }
-
-            const name = match[1].toLocaleLowerCase();
-            const url = `map/${name}/${name}.webp`;
-            const img = new Image();
-
-            img.onload = () => {
-                card.style.backgroundImage = `url('${url}')`;
-                card.classList.add('has-bg');
-            };
-            img.onerror = () => {
-                card.style.backgroundImage = 'none';
-                card.classList.add('missing-bg');
-            };
-            img.src = url;
-        });
-
     </script>
 
-    <script type="module">
-        import { inject } from 'https://cdn.jsdelivr.net/npm/@vercel/analytics@2.0.1/+esm';
-        inject();
+    <script>
+        const loadAnalytics = () => {
+            import('https://cdn.jsdelivr.net/npm/@vercel/analytics@2.0.1/+esm')
+                .then(({ inject }) => inject())
+                .catch((error) => console.warn('Analytics could not be loaded', error));
+        };
+        if ('requestIdleCallback' in window) {
+            requestIdleCallback(loadAnalytics, { timeout: 10000 });
+        } else {
+            window.addEventListener('load', () => setTimeout(loadAnalytics, 3000), { once: true });
+        }
     </script>
 </body>
 </html>
