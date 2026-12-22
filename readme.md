@@ -7,8 +7,10 @@ Edited and maintained by Metadvij community.
 
 ## Seasons and point submissions
 
-The site opens on the season selector with **Kord Breach** selected by default. **UNTAR** uses the Kord Breach background image as a fallback and applies UN peacekeeping-inspired blue styling. Editors can sign in on the season selector and create additional seasons.
+The site opens on the season selector with **Kord Breach** selected by default. **UNTAR** is displayed as **UNTAR Control**, with its own season-selection background and UN peacekeeping-inspired blue styling applied after entering the map selector. Editor sign-in and season creation remain available from the map sidebar.
 
 Visitors can right-click a map location and choose **Предложить точку здесь**, or use the submission button below the credits in the left menu and then select a map location. Submissions are stored for editor review and are not added to the live map automatically.
+
+Editors can open **Предложения** in the map sidebar to review suggested locations and toggle original and suggested map points independently. The submission form uses the map's document icon set.
 
 Season point data is stored in `data/seasons/<season>/<map>-points.json`; submissions are stored separately in `data/submissions/<season>/<map>-submissions.json`. Set the `EDITOR_PASSWORD` environment variable before starting the server to configure the editor password.
