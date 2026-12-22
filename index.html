@@ -2535,6 +2535,7 @@
                 if (e.pointerType === 'mouse' && e.button !== 0) return;
 
                 const pointEl = e.target.closest?.('.map-point');
+                if (pointEl?.classList.contains('suggested-point') && !submissionPlacementMode) return;
 
                 if (pointEl && mode === 'MOVE' && isEditor) {
                     const id = pointEl.getAttribute('data-id');
@@ -2755,7 +2756,7 @@
             }
 
             g.addEventListener('click', (e) => {
-                if (mode === 'VIEW' && !submissionPlacementMode) {
+                if ((mode === 'VIEW' || isSuggestion) && !submissionPlacementMode) {
                     e.stopPropagation();
                     showViewer(pointData, e.clientX, e.clientY, isSuggestion);
                 }
