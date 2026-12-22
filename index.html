@@ -177,10 +177,22 @@
             position: fixed;
             inset: 0;
             background: rgba(9, 9, 10, 0.72);
-            z-index: 0;
+            z-index: 1;
             pointer-events: none;
         }
-        #map-selector > * { position: relative; z-index: 1; }
+        #map-selector > * { position: relative; z-index: 2; }
+        .season-background-transition {
+            position: fixed !important;
+            inset: 0;
+            z-index: 0 !important;
+            background-position: center;
+            background-size: cover;
+            background-repeat: no-repeat;
+            opacity: 0;
+            transition: opacity 450ms ease-in-out;
+            pointer-events: none;
+        }
+        .season-background-transition.visible { opacity: 1; }
         .season-selection,
         .map-selection {
             width: min(100%, 1100px);
@@ -841,7 +853,7 @@
         .controls[hidden] { display: none !important; }
         .season-back-button {
             align-self: flex-start;
-            margin: 0 0 8px 16px;
+            margin: 5px 0 8px 16px;
             padding: 10px 14px;
             border: 1px solid var(--border);
             border-radius: 3px;
@@ -1241,6 +1253,7 @@
 <body>
 
     <div id="map-selector">
+        <div class="season-background-transition" id="season-background-transition" aria-hidden="true"></div>
         <section class="season-selection" id="season-selection">
             <h1>Выберите сезон</h1>
             <p>Выберите сезон, чтобы открыть его карты и данные с документами.</p>
@@ -1362,11 +1375,11 @@
                 <div class="menu-items" id="floor-menu"></div>
 
                 <div class="sidebar-footer">
+                    <button type="button" class="submit-point-button" onclick="beginSubmissionPlacement()">Предложить точку</button>
                     Original project by <a href="https://github.com/KalleLeskinen/KordMap" target="_blank" rel="noopener noreferrer">Kalle Leskinen on Github</a><br><br>
                     Document locations by <a href="https://t.me/metadvij" target="_blank" rel="noopener noreferrer">Metadvij community</a><br><br>
                     Map SVGs by <a href="https://github.com/the-hideout/tarkov-dev-svg-maps/" target="_blank" rel="noopener noreferrer">Shebuka</a> and <a href="https://reemr.se/" target="_blank" rel="noopener noreferrer">RE3MR</a><br>
                     Shared and modified under <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-NC-SA 4.0</a>
-                    <button type="button" class="submit-point-button" onclick="beginSubmissionPlacement()">Предложить точку</button>
                 </div>
             </div>
         </nav>
@@ -1475,6 +1488,7 @@
         // App State
         let currentMap = '';
         let currentSeason = 'Kord Breach';
+        let seasonBackgroundTransitionId = 0;
         let submissionCoords = null;
         let submissionPlacementMode = false;
         let activeFloorId = null;
@@ -1509,6 +1523,7 @@
         const seasonSelection = document.getElementById('season-selection');
         const mapSelection = document.getElementById('map-selection');
         const seasonOptions = document.getElementById('season-options');
+        const seasonBackgroundTransition = document.getElementById('season-background-transition');
         const mapWrapper = document.getElementById('map-wrapper');
         const floorMenu = document.getElementById('floor-menu');
         const mapTitle = document.getElementById('current-map-title');
@@ -1559,7 +1574,24 @@
 
         function applySeasonBackground() {
             const backgroundPath = seasonBackgroundPath(currentSeason);
-            mapSelector.style.backgroundImage = `url('${backgroundPath}')`;
+            const nextBackground = `url('${backgroundPath}')`;
+            if (mapSelector.style.backgroundImage === nextBackground) return;
+
+            const transitionId = ++seasonBackgroundTransitionId;
+            seasonBackgroundTransition.style.backgroundImage =
+                `linear-gradient(rgba(9, 9, 10, 0.72), rgba(9, 9, 10, 0.72)), ${nextBackground}`;
+            seasonBackgroundTransition.classList.remove('visible');
+            requestAnimationFrame(() => {
+                requestAnimationFrame(() => seasonBackgroundTransition.classList.add('visible'));
+            });
+            seasonBackgroundTransition.addEventListener('transitionend', (event) => {
+                if (transitionId !== seasonBackgroundTransitionId
+                    || event.propertyName !== 'opacity'
+                    || !seasonBackgroundTransition.classList.contains('visible')) return;
+                mapSelector.style.backgroundImage = nextBackground;
+                seasonBackgroundTransition.classList.remove('visible');
+                seasonBackgroundTransition.style.backgroundImage = 'none';
+            }, { once: true });
         }
 
         function applySeasonTheme() {
