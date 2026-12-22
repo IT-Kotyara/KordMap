@@ -11,4 +11,6 @@ The site opens on the season selector with **Kord Breach** selected by default. 
 
 Visitors can right-click a map location and choose **Предложить точку здесь**, or use the submission button below the credits in the left menu and then select a map location. Submissions are stored for editor review and are not added to the live map automatically.
 
+Editors can open **Предложения** in the map sidebar to review suggested locations and toggle original and suggested map points independently. The submission form uses the map's document icon set.
+
 Season point data is stored in `data/seasons/<season>/<map>-points.json`; submissions are stored separately in `data/submissions/<season>/<map>-submissions.json`. Set the `EDITOR_PASSWORD` environment variable before starting the server to configure the editor password.

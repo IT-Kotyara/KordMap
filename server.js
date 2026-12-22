@@ -148,6 +148,34 @@ app.post('/api/seasons', (req, res) => {
   }
 });
 
+app.get('/api/submissions', (req, res) => {
+  if (!isEditor(req)) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+
+  const { season, map } = req.query;
+  const seasonDirectory = getSeasonDirectory(season);
+  if (!seasonDirectory || !fs.existsSync(seasonDirectory) || !isValidMap(map)) {
+    return res.status(400).json({ error: 'Invalid map or season' });
+  }
+
+  const filePath = path.join(SUBMISSIONS_DIR, season, `${map}-submissions.json`);
+  try {
+    if (!fs.existsSync(filePath)) {
+      return res.json({ map, season, submissions: [] });
+    }
+
+    const submissions = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+    if (!Array.isArray(submissions)) {
+      return res.status(500).json({ error: 'Submission store is invalid' });
+    }
+    return res.json({ map, season, submissions });
+  } catch (e) {
+    console.error(e);
+    return res.status(500).json({ error: 'Could not load submissions' });
+  }
+});
+
 app.post('/api/submissions', (req, res) => {
   const { season, map, point } = req.body || {};
   const seasonDirectory = getSeasonDirectory(season);

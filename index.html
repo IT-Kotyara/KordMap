@@ -647,6 +647,41 @@
             border-color: var(--btn-success);
         }
         .action-btn.export:hover { background: var(--btn-success-hover); }
+        .suggestion-view {
+            padding: 10px;
+            border-top: 1px solid var(--border);
+            background: var(--bg-panel);
+        }
+        .suggestion-view[hidden] { display: none !important; }
+        .suggestion-list {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            max-height: 28vh;
+            overflow-y: auto;
+        }
+        .suggestion-card {
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+            padding: 8px;
+            border: 1px solid var(--border);
+            background: var(--bg-card);
+            color: var(--text-main);
+            font-size: .75rem;
+            line-height: 1.4;
+            overflow-wrap: anywhere;
+        }
+        .suggestion-card img {
+            width: 24px;
+            height: 24px;
+            object-fit: contain;
+            flex: 0 0 24px;
+        }
+        .suggestion-card-details { min-width: 0; }
+        .suggestion-card-title { color: var(--accent); font-weight: bold; }
+        .suggested-point { cursor: help; }
+        .suggested-point image { pointer-events: none; }
 
         .legend-container, .options-container {
             border-bottom: 1px solid var(--border);
@@ -1288,6 +1323,20 @@
                         <input type="file" accept=".json,application/json" style="display:none" onchange="loadData(event)">
                     </label>
                 </div>
+                <button type="button" class="action-btn" id="suggestion-view-toggle" onclick="toggleSuggestionView()">Предложения</button>
+                <div class="suggestion-view" id="suggestion-view" hidden>
+                    <div class="legend-header">Точки на карте</div>
+                    <div class="options-menu">
+                        <label class="option-item">
+                            <input type="checkbox" id="show-original-points" checked> Оригинальные точки
+                        </label>
+                        <label class="option-item">
+                            <input type="checkbox" id="show-suggested-points" checked> Предложенные точки
+                        </label>
+                    </div>
+                    <div class="legend-header">Предложения <span id="suggestion-count">0</span></div>
+                    <div class="suggestion-list" id="suggestion-list"></div>
+                </div>
             </div>
 
                 <div id="legend-container" class="legend-container" style="display:none;">
@@ -1346,8 +1395,12 @@
                 3. Отправьте предложение редакторам на проверку. Оно не появится на карте до одобрения.
             </div>
             <p class="submission-coordinates" id="submission-coordinates">Место не выбрано</p>
-            <label for="submission-icon">Тип документа:</label>
-            <select id="submission-icon" required></select>
+            <label>Тип документа:</label>
+            <div class="custom-select" id="submission-icon-select">
+                <div class="select-selected" id="submission-icon-selected">Выберите тип документа</div>
+                <div class="select-items" id="submission-icon-items"></div>
+            </div>
+            <input type="hidden" id="submission-icon" required>
             <label for="submission-details">Описание (необязательно):</label>
             <textarea id="submission-details" maxlength="10000" placeholder="Что следует знать об этой точке?"></textarea>
             <label for="submission-image">Изображение (необязательно):</label>
@@ -1427,6 +1480,10 @@
         let activeFloorId = null;
         let mode = 'VIEW';
         let pointsData = [];
+        let suggestionsData = [];
+        let suggestionViewOpen = false;
+        let showOriginalPoints = true;
+        let showSuggestedPoints = true;
         let availableIcons = [];
         let activeFilters = new Set();
 
@@ -1471,6 +1528,16 @@
         const submissionModal = document.getElementById('submission-modal');
         const contextMenu = document.getElementById('map-context-menu');
         const submissionHint = document.getElementById('submission-hint');
+        const submissionIconSelect = document.getElementById('submission-icon-select');
+        const submissionIconItems = document.getElementById('submission-icon-items');
+        const submissionIconSelected = document.getElementById('submission-icon-selected');
+        const submissionIconValue = document.getElementById('submission-icon');
+        const suggestionView = document.getElementById('suggestion-view');
+        const suggestionViewToggle = document.getElementById('suggestion-view-toggle');
+        const suggestionList = document.getElementById('suggestion-list');
+        const suggestionCount = document.getElementById('suggestion-count');
+        const showOriginalPointsInput = document.getElementById('show-original-points');
+        const showSuggestedPointsInput = document.getElementById('show-suggested-points');
 
         const iconSelect = document.getElementById('icon-select');
         const selectItems = document.getElementById('select-items');
@@ -1620,8 +1687,23 @@
             selectItems.classList.toggle('active');
             e.stopPropagation();
         });
+        submissionIconSelect.addEventListener('click', (e) => {
+            submissionIconItems.classList.toggle('active');
+            e.stopPropagation();
+        });
         document.addEventListener('click', (e) => {
-            if (!e.target.closest('.custom-select')) selectItems.classList.remove('active');
+            if (!e.target.closest('.custom-select')) {
+                selectItems.classList.remove('active');
+                submissionIconItems.classList.remove('active');
+            }
+        });
+        showOriginalPointsInput.addEventListener('change', () => {
+            showOriginalPoints = showOriginalPointsInput.checked;
+            applySuggestionVisibility();
+        });
+        showSuggestedPointsInput.addEventListener('change', () => {
+            showSuggestedPoints = showSuggestedPointsInput.checked;
+            applySuggestionVisibility();
         });
 
         async function persistPoints() {
@@ -1746,9 +1828,11 @@
 
         // 1. Initialization
         async function initMap(mapName) {
+            closeSuggestionView();
             mapCardObserver?.disconnect();
             currentMap = mapName;
             pointsData = [];
+            suggestionsData = [];
             const title = mapName.charAt(0).toLowerCase() + mapName.slice(1);
             mapTitle.textContent = title;
             mobileMapTitle.textContent = title;
@@ -1980,6 +2064,13 @@
                 pointsLayer.id = 'points-layer';
                 svg.appendChild(pointsLayer);
             }
+            let suggestionsLayer = svg.querySelector('#suggestions-layer');
+            if (!suggestionsLayer) {
+                suggestionsLayer = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+                suggestionsLayer.id = 'suggestions-layer';
+                svg.appendChild(suggestionsLayer);
+            }
+            applySuggestionVisibility();
 
             ensurePointGlowGradient(svg);
 
@@ -2023,6 +2114,138 @@
             }
         }
 
+        function applySuggestionVisibility() {
+            const svg = document.querySelector('.map-container svg');
+            const pointsLayer = svg?.querySelector('#points-layer');
+            const suggestionsLayer = svg?.querySelector('#suggestions-layer');
+            if (pointsLayer) pointsLayer.style.display = showOriginalPoints ? '' : 'none';
+            if (suggestionsLayer) {
+                suggestionsLayer.style.display =
+                    isEditor && suggestionViewOpen && showSuggestedPoints ? '' : 'none';
+            }
+        }
+
+        async function toggleSuggestionView() {
+            if (!isEditor || !currentMap) return;
+            suggestionViewOpen = !suggestionViewOpen;
+            suggestionView.hidden = !suggestionViewOpen;
+            suggestionViewToggle.classList.toggle('active', suggestionViewOpen);
+            if (suggestionViewOpen) {
+                await loadSuggestions();
+            }
+            applySuggestionVisibility();
+        }
+
+        function closeSuggestionView() {
+            suggestionViewOpen = false;
+            suggestionsData = [];
+            suggestionView.hidden = true;
+            suggestionViewToggle.classList.remove('active');
+            suggestionList.replaceChildren();
+            suggestionCount.textContent = '0';
+            applySuggestionVisibility();
+        }
+
+        async function loadSuggestions() {
+            if (!isEditor || !currentMap) return;
+            try {
+                const query = new URLSearchParams({ season: currentSeason, map: currentMap });
+                const response = await fetch(`/api/submissions?${query}`, {
+                    headers: { Authorization: `Bearer ${editorToken}` }
+                });
+                if (!response.ok) {
+                    if (response.status === 401) editorLogout();
+                    throw new Error('Не удалось загрузить предложения');
+                }
+                const data = await response.json();
+                suggestionsData = Array.isArray(data.submissions) ? data.submissions : [];
+                renderSuggestions();
+            } catch (error) {
+                console.error(error);
+                alert(error.message || 'Ошибка при загрузке предложений');
+            }
+        }
+
+        function renderSuggestions() {
+            const svg = document.querySelector('.map-container svg');
+            const layer = svg?.querySelector('#suggestions-layer');
+            if (!layer) return;
+            layer.replaceChildren();
+            suggestionList.replaceChildren();
+            suggestionCount.textContent = String(suggestionsData.length);
+            if (suggestionsData.length === 0) {
+                const emptyMessage = document.createElement('div');
+                emptyMessage.className = 'suggestion-card';
+                emptyMessage.textContent = 'Новых предложений нет.';
+                suggestionList.appendChild(emptyMessage);
+            }
+
+            suggestionsData.forEach((suggestion, index) => {
+                const group = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+                group.setAttribute('class', 'suggested-point');
+                group.setAttribute('transform', `translate(${suggestion.x}, ${suggestion.y})`);
+                group.dataset.floor = suggestion.floor || '';
+                group.dataset.suggestionIndex = String(index);
+                group.dataset.id = suggestion.id || String(index);
+
+                const title = document.createElementNS('http://www.w3.org/2000/svg', 'title');
+                title.textContent = [suggestion.iconType, suggestion.details].filter(Boolean).join(': ');
+                group.appendChild(title);
+
+                const marker = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                marker.setAttribute('r', String(ICON_SIZE * 0.72));
+                marker.setAttribute('fill', 'rgba(255,255,255,.92)');
+                marker.setAttribute('stroke', '#1262a3');
+                marker.setAttribute('stroke-width', '1.2');
+                group.appendChild(marker);
+
+                if (suggestion.iconType) {
+                    const image = document.createElementNS('http://www.w3.org/2000/svg', 'image');
+                    image.setAttribute('href', `icons/${encodeURIComponent(suggestion.iconType)}.webp`);
+                    image.setAttribute('x', String(-ICON_SIZE / 2));
+                    image.setAttribute('y', String(-ICON_SIZE / 2));
+                    image.setAttribute('width', String(ICON_SIZE));
+                    image.setAttribute('height', String(ICON_SIZE));
+                    group.appendChild(image);
+                }
+                group.addEventListener('click', (event) => event.stopPropagation());
+                layer.appendChild(group);
+
+                const card = document.createElement('div');
+                card.className = 'suggestion-card';
+                if (suggestion.iconType) {
+                    const icon = document.createElement('img');
+                    icon.src = `icons/${encodeURIComponent(suggestion.iconType)}.webp`;
+                    icon.alt = '';
+                    icon.loading = 'lazy';
+                    icon.onerror = () => icon.remove();
+                    card.appendChild(icon);
+                }
+                const details = document.createElement('div');
+                details.className = 'suggestion-card-details';
+                const heading = document.createElement('div');
+                heading.className = 'suggestion-card-title';
+                heading.textContent = `${suggestion.iconType || 'Точка'} · ${suggestion.floor || 'этаж неизвестен'}`;
+                const description = document.createElement('div');
+                description.textContent = suggestion.details || 'Без описания';
+                details.append(heading, description);
+                card.appendChild(details);
+                suggestionList.appendChild(card);
+            });
+            applySuggestionVisibility();
+            updateSuggestionFloorVisibility();
+            updatePointsScale();
+        }
+
+        function updateSuggestionFloorVisibility() {
+            const activeNum = activeFloorId ? parseInt(activeFloorId.replace('floor-', ''), 10) : null;
+            document.querySelectorAll('#suggestions-layer .suggested-point').forEach((group) => {
+                const floorNum = parseInt((group.dataset.floor || '').replace('floor-', ''), 10);
+                const onActiveFloor = ignoreFloors || activeNum === null || floorNum === activeNum || Number.isNaN(floorNum);
+                group.style.opacity = onActiveFloor ? '1' : '0.35';
+            });
+        }
+
         function switchFloor(targetId, allFloorIds) {
             activeFloorId = targetId;
             document.querySelectorAll('.floor-btn').forEach(btn => {
@@ -2060,6 +2283,7 @@
 
             closeViewer();
             updatePointsVisibility();
+            updateSuggestionFloorVisibility();
         }
 
         // 4. Ghost Points & Legend Filters
@@ -2169,20 +2393,7 @@
                 x: coords.x,
                 y: coords.y
             };
-            const iconSelect = document.getElementById('submission-icon');
-            iconSelect.replaceChildren();
-            availableIcons.forEach((iconName) => {
-                const option = document.createElement('option');
-                option.value = iconName;
-                option.textContent = iconName;
-                iconSelect.appendChild(option);
-            });
-            if (availableIcons.length === 0) {
-                const option = document.createElement('option');
-                option.value = '';
-                option.textContent = 'Для этой карты нет типов документов';
-                iconSelect.appendChild(option);
-            }
+            buildSubmissionIconDropdown();
             document.getElementById('submission-details').value = '';
             document.getElementById('submission-image').value = '';
             document.getElementById('submission-coordinates').textContent =
@@ -2190,9 +2401,57 @@
             submissionModal.classList.add('active');
         }
 
+        function setSubmissionIconSelection(iconName) {
+            submissionIconValue.value = iconName;
+            submissionIconSelected.replaceChildren();
+            if (!iconName) {
+                submissionIconSelected.textContent = 'Для этой карты нет типов документов';
+                return;
+            }
+            const icon = document.createElement('img');
+            icon.src = `icons/${encodeURIComponent(iconName)}.webp`;
+            icon.alt = '';
+            icon.onerror = () => icon.remove();
+            const name = document.createElement('span');
+            name.textContent = iconName;
+            submissionIconSelected.append(icon, name);
+        }
+
+        function buildSubmissionIconDropdown() {
+            submissionIconItems.replaceChildren();
+            availableIcons.forEach((iconName) => {
+                const item = document.createElement('div');
+                item.className = 'select-item';
+                item.setAttribute('role', 'option');
+                item.tabIndex = 0;
+                const icon = document.createElement('img');
+                icon.src = `icons/${encodeURIComponent(iconName)}.webp`;
+                icon.alt = '';
+                icon.onerror = () => icon.remove();
+                const name = document.createElement('span');
+                name.textContent = iconName;
+                item.append(icon, name);
+                item.addEventListener('click', (event) => {
+                    event.stopPropagation();
+                    setSubmissionIconSelection(iconName);
+                    submissionIconItems.classList.remove('active');
+                });
+                item.addEventListener('keydown', (event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        setSubmissionIconSelection(iconName);
+                        submissionIconItems.classList.remove('active');
+                    }
+                });
+                submissionIconItems.appendChild(item);
+            });
+            setSubmissionIconSelection(availableIcons[0] || '');
+        }
+
         function closeSubmissionModal() {
             submissionModal.classList.remove('active');
             submissionCoords = null;
+            submissionIconItems.classList.remove('active');
         }
 
         function submitAtContextLocation() {
@@ -2205,7 +2464,7 @@
                 alert('Выберите место на карте перед отправкой');
                 return;
             }
-            const iconType = document.getElementById('submission-icon').value;
+            const iconType = submissionIconValue.value;
             if (!iconType) {
                 alert('Для этой карты нельзя выбрать тип документа');
                 return;
@@ -2740,6 +2999,11 @@
                 seasonCreate.classList.remove('visible');
                 controls.hidden = true;
                 lightboxEdit?.classList.remove('visible');
+                showOriginalPoints = true;
+                showSuggestedPoints = true;
+                showOriginalPointsInput.checked = true;
+                showSuggestedPointsInput.checked = true;
+                closeSuggestionView();
                 if (mode === 'ADD' || mode === 'MOVE') setMode('VIEW');
             }
         }
