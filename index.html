@@ -647,45 +647,24 @@
             background: var(--bg-panel);
         }
         .suggestion-view[hidden] { display: none !important; }
-        .suggestion-list {
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-            max-height: 28vh;
-            overflow-y: auto;
-        }
-        .suggestion-card {
-            display: flex;
-            align-items: flex-start;
-            gap: 8px;
-            padding: 8px;
-            border: 1px solid var(--border);
-            background: var(--bg-card);
-            color: var(--text-main);
-            font-size: .75rem;
-            line-height: 1.4;
-            overflow-wrap: anywhere;
-        }
-        .suggestion-card img {
-            width: 24px;
-            height: 24px;
-            object-fit: contain;
-            flex: 0 0 24px;
-        }
-        .suggestion-card-details { min-width: 0; }
-        .suggestion-card-title { color: var(--accent); font-weight: bold; }
-        .suggestion-approve {
-            flex: 0 0 auto;
+        .viewer-approve {
+            display: none;
+            width: 100%;
+            margin-top: 10px;
             border: 1px solid var(--accent);
             border-radius: 2px;
-            background: var(--bg-panel);
-            color: var(--text-main);
-            padding: 7px 9px;
-            font-size: .68rem;
+            background: var(--accent);
+            color: #000;
+            padding: 10px 12px;
+            font-size: .8rem;
             font-weight: bold;
+            min-height: 44px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
             cursor: pointer;
         }
-        .suggestion-approve:hover { background: var(--accent); color: #000; }
+        .viewer-approve:hover { background: var(--accent-hover); }
+        .viewer-approve:not([hidden]) { display: block; }
         .suggested-point { cursor: pointer; }
         .suggested-point image { pointer-events: none; }
         .suggested-point .point-glow {
@@ -1354,7 +1333,6 @@
                         </label>
                     </div>
                     <div class="legend-header">Предложения <span id="suggestion-count">0</span></div>
-                    <div class="suggestion-list" id="suggestion-list"></div>
                 </div>
             </div>
 
@@ -1397,6 +1375,7 @@
             <div id="viewer-header" class="viewer-header">Point Details</div>
             <div id="viewer-description" class="viewer-description"></div>
             <div id="viewer-content"></div>
+            <button type="button" id="viewer-approve" class="viewer-approve" hidden onclick="approveViewedSuggestion()">Добавить в оригинальные</button>
             <button type="button" id="viewer-delete" class="viewer-delete" hidden onclick="deleteCurrentPoint()">Удалить</button>
         </div>
     </div>
@@ -1516,6 +1495,7 @@
         let draggedPoint = null;
         let currentViewedPointId = null;
         let currentViewedPointIsSuggestion = false;
+        let currentViewedSuggestion = null;
 
         // Base Sizes
         const POINT_RADIUS = 1.5;
@@ -1556,8 +1536,8 @@
         const submissionIconValue = document.getElementById('submission-icon');
         const suggestionView = document.getElementById('suggestion-view');
         const suggestionViewToggle = document.getElementById('suggestion-view-toggle');
-        const suggestionList = document.getElementById('suggestion-list');
         const suggestionCount = document.getElementById('suggestion-count');
+        const viewerApproveButton = document.getElementById('viewer-approve');
         const showOriginalPointsInput = document.getElementById('show-original-points');
         const showSuggestedPointsInput = document.getElementById('show-suggested-points');
 
@@ -2145,7 +2125,6 @@
             suggestionsData = [];
             suggestionView.hidden = true;
             suggestionViewToggle.classList.remove('active');
-            suggestionList.replaceChildren();
             suggestionCount.textContent = '0';
             applySuggestionVisibility();
         }
@@ -2175,54 +2154,32 @@
             const layer = svg?.querySelector('#suggestions-layer');
             if (!layer) return;
             layer.replaceChildren();
-            suggestionList.replaceChildren();
             suggestionCount.textContent = String(suggestionsData.length);
-            if (suggestionsData.length === 0) {
-                const emptyMessage = document.createElement('div');
-                emptyMessage.className = 'suggestion-card';
-                emptyMessage.textContent = 'Новых предложений нет.';
-                suggestionList.appendChild(emptyMessage);
-            }
 
-            suggestionsData.forEach((suggestion, index) => {
+            suggestionsData.forEach((suggestion) => {
                 renderPointToDOM(suggestion, 'suggestions-layer', true);
-
-                const card = document.createElement('div');
-                card.className = 'suggestion-card';
-                if (suggestion.iconType) {
-                    const icon = document.createElement('img');
-                    icon.src = `icons/${encodeURIComponent(suggestion.iconType)}.webp`;
-                    icon.alt = '';
-                    icon.loading = 'lazy';
-                    icon.onerror = () => icon.remove();
-                    card.appendChild(icon);
-                }
-                const details = document.createElement('div');
-                details.className = 'suggestion-card-details';
-                const heading = document.createElement('div');
-                heading.className = 'suggestion-card-title';
-                heading.textContent = `${suggestion.iconType || 'Точка'} · ${suggestion.floor || 'этаж неизвестен'}`;
-                const description = document.createElement('div');
-                description.textContent = suggestion.details || 'Без описания';
-                details.append(heading, description);
-                card.appendChild(details);
-
-                const approveButton = document.createElement('button');
-                approveButton.type = 'button';
-                approveButton.className = 'suggestion-approve';
-                approveButton.textContent = 'Добавить в оригинальные';
-                approveButton.addEventListener('click', () => approveSuggestion(suggestion, approveButton));
-                card.appendChild(approveButton);
-                suggestionList.appendChild(card);
             });
             applySuggestionVisibility();
             updateSuggestionFloorVisibility();
             updatePointsScale();
         }
 
+        function approveViewedSuggestion() {
+            if (currentViewedSuggestion) {
+                return approveSuggestion(currentViewedSuggestion, viewerApproveButton);
+            }
+        }
+
         async function approveSuggestion(suggestion, button) {
             if (!isEditor || !currentMap) return;
+            const wasViewingSuggestion = currentViewedPointIsSuggestion
+                && String(currentViewedPointId) === String(suggestion.id);
+            const viewerPosition = {
+                x: Number.parseFloat(viewer.style.left) || window.innerWidth / 2,
+                y: Number.parseFloat(viewer.style.top) || window.innerHeight / 3
+            };
             button.disabled = true;
+            const originalLabel = button.textContent;
             button.textContent = 'Добавление…';
             try {
                 const response = await fetch(`/api/submissions/${encodeURIComponent(suggestion.id)}/approve`, {
@@ -2245,15 +2202,18 @@
                     updatePointsVisibility();
                     updateLegendCounts();
                 }
-                if (String(currentViewedPointId) === String(data.point.id)) closeViewer();
                 suggestionsData = suggestionsData.filter((item) => String(item.id) !== String(suggestion.id));
                 renderSuggestions();
-                await persistPoints();
+                button.disabled = false;
+                button.textContent = originalLabel;
+                if (wasViewingSuggestion) {
+                    showViewer(data.point, viewerPosition.x, viewerPosition.y);
+                }
             } catch (error) {
                 console.error(error);
                 alert(error.message || 'Ошибка при добавлении предложения');
                 button.disabled = false;
-                button.textContent = 'Добавить в оригинальные';
+                button.textContent = originalLabel;
             }
         }
 
@@ -2808,6 +2768,7 @@
         function showViewer(pointData, screenX, screenY, isSuggestion = false) {
             currentViewedPointId = pointData.id;
             currentViewedPointIsSuggestion = isSuggestion;
+            currentViewedSuggestion = isSuggestion ? pointData : null;
 
             viewerHeader.textContent = pointData.iconType || 'document Details';
 
@@ -2845,6 +2806,7 @@
             viewer.classList.remove('active');
             currentViewedPointId = null;
             currentViewedPointIsSuggestion = false;
+            currentViewedSuggestion = null;
             updateViewerDeleteButton();
         }
 
@@ -3193,6 +3155,7 @@
             const btn = document.getElementById('viewer-delete');
             if (!btn) return;
             btn.hidden = !isEditor || currentViewedPointIsSuggestion;
+            viewerApproveButton.hidden = !isEditor || !currentViewedPointIsSuggestion;
         }
 
         function setMode(newMode) {
