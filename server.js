@@ -115,7 +115,7 @@ app.get('/api/points', (req, res) => {
     if (season === 'Kord Breach' && fs.existsSync(legacyPath)) {
       return res.sendFile(legacyPath);
     }
-    return res.status(404).json({ error: 'Points not found' });
+    return res.json({ map, season, points: [] });
   } catch (e) {
     console.error(e);
     return res.status(500).json({ error: 'Could not load points' });
