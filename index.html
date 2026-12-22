@@ -196,28 +196,33 @@
             line-height: 1.5;
             text-shadow: 1px 1px 3px #000;
         }
+        .season-selection h1 { color: #fff !important; }
         .season-options {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 320px));
+            justify-content: center;
             gap: 14px;
-            width: min(100% - 32px, 700px);
+            width: min(100% - 32px, 1000px);
         }
         .season-option {
             min-height: 84px;
             padding: 18px;
             border: 2px solid var(--border);
             border-radius: 4px;
-            background: rgba(12, 16, 20, 0.86);
-            color: #f3f5f6;
+            background-color: #111;
+            background-position: center;
+            background-size: cover;
+            color: #fff;
             font-size: 1.2rem;
             font-weight: bold;
             text-transform: uppercase;
+            text-shadow: 1px 1px 3px #000, -1px -1px 3px #000;
             cursor: pointer;
         }
         .season-option.selected,
         .season-option:hover {
             border-color: var(--accent);
-            color: var(--accent);
+            color: #fff;
         }
         .season-continue,
         .season-create button,
@@ -232,16 +237,13 @@
             text-transform: uppercase;
         }
         .season-continue { margin: 16px 0; }
-        .season-editor {
-            width: min(100% - 32px, 500px);
-            margin: 12px 0 32px;
-            background: rgba(8, 12, 16, 0.9);
-            border: 1px solid var(--border);
-        }
-        .season-editor .editor-login { border: 0; }
         .season-create {
             display: none;
-            padding: 0 15px 15px;
+            width: min(100% - 32px, 500px);
+            margin: 12px auto 32px;
+            padding: 15px;
+            background: rgba(8, 12, 16, 0.9);
+            border: 1px solid var(--border);
         }
         .season-create.visible { display: block; }
         .season-create input {
@@ -252,9 +254,6 @@
             background: var(--bg-card);
             color: var(--text-main);
         }
-        .season-editor .editor-status,
-        .season-editor .editor-login input { color: var(--text-main); }
-        .season-editor .editor-login-actions button.primary { color: #071017; }
 
         #map-selector h1 {
             color: var(--accent);
@@ -1209,27 +1208,13 @@
     <div id="map-selector">
         <section class="season-selection" id="season-selection">
             <h1>Выберите сезон</h1>
-            <p>Выберите сезон, чтобы открыть его карты и отдельные данные точек. По умолчанию выбран Kord Breach.</p>
+            <p>Выберите сезон, чтобы открыть его карты и данные с документами.</p>
             <div class="season-options" id="season-options"></div>
             <button type="button" class="season-continue" onclick="enterSeason()">Продолжить</button>
             <p id="season-error" role="status"></p>
-            <div class="season-editor">
-                <div class="editor-login">
-                    <div class="editor-status" id="season-editor-status">Редактор: выключен</div>
-                    <div id="season-editor-login-form">
-                        <input type="password" id="season-editor-password" placeholder="Пароль редактора" autocomplete="current-password">
-                        <div class="editor-login-actions">
-                            <button type="button" class="primary" onclick="editorLogin('season-editor-password')">Войти</button>
-                        </div>
-                    </div>
-                    <div class="editor-login-actions" id="season-editor-logout-row" style="display:none;">
-                        <button type="button" onclick="editorLogout()">Выйти</button>
-                    </div>
-                </div>
-                <div class="season-create" id="season-create">
-                    <input type="text" id="new-season-name" maxlength="40" placeholder="Название нового сезона">
-                    <button type="button" onclick="createSeason()">Создать сезон</button>
-                </div>
+            <div class="season-create" id="season-create">
+                <input type="text" id="new-season-name" maxlength="40" placeholder="Название нового сезона">
+                <button type="button" onclick="createSeason()">Создать сезон</button>
             </div>
         </section>
         <section class="map-selection" id="map-selection" hidden>
@@ -1495,27 +1480,27 @@
         const legendContainer = document.getElementById('legend-container');
         const legendMenu = document.getElementById('legend-menu');
 
+        function seasonLabel(season) {
+            return season.toLocaleLowerCase() === 'untar' ? 'UNTAR Control' : season;
+        }
+
+        function seasonBackgroundPath(season) {
+            return season.toLocaleLowerCase() === 'untar' || season.toLocaleLowerCase() === 'untar control'
+                ? 'untar_control_bg.jpg'
+                : 'kord_mtdv.webp';
+        }
+
+        function applySeasonBackground() {
+            const backgroundPath = seasonBackgroundPath(currentSeason);
+            mapSelector.style.backgroundImage = `url('${backgroundPath}')`;
+        }
+
         function applySeasonTheme() {
             document.documentElement.dataset.season =
-                currentSeason.toLocaleLowerCase() === 'untar' ? 'untar' : 'kord-breach';
-            const selectedSeason = currentSeason;
-            const backgroundName = `${selectedSeason.toLocaleLowerCase().trim().replace(/\s+/g, '-')}_mtdv.webp`;
-            mapSelector.style.backgroundImage = "url('kord_mtdv.webp')";
-            if (selectedSeason.toLocaleLowerCase() !== 'kord breach'
-                && selectedSeason.toLocaleLowerCase() !== 'untar') {
-                const background = new Image();
-                background.onload = () => {
-                    if (currentSeason === selectedSeason) {
-                        mapSelector.style.backgroundImage = `url('${backgroundName}')`;
-                    }
-                };
-                background.onerror = () => {
-                    if (currentSeason === selectedSeason) {
-                        mapSelector.style.backgroundImage = "url('kord_mtdv.webp')";
-                    }
-                };
-                background.src = backgroundName;
-            }
+                currentSeason.toLocaleLowerCase() === 'untar'
+                    || currentSeason.toLocaleLowerCase() === 'untar control'
+                    ? 'untar'
+                    : 'kord-breach';
         }
 
         function renderSeasonOptions(seasons) {
@@ -1524,13 +1509,17 @@
                 const button = document.createElement('button');
                 button.type = 'button';
                 button.className = 'season-option';
-                button.textContent = season;
+                button.textContent = seasonLabel(season);
+                button.dataset.season = season;
+                const backgroundPath = seasonBackgroundPath(season);
+                button.style.backgroundImage =
+                    `linear-gradient(rgba(0, 0, 0, 0.42), rgba(0, 0, 0, 0.58)), url('${backgroundPath}')`;
                 button.classList.toggle('selected', season === currentSeason);
                 button.addEventListener('click', () => {
                     currentSeason = season;
-                    applySeasonTheme();
+                    applySeasonBackground();
                     seasonOptions.querySelectorAll('.season-option').forEach((option) => {
-                        option.classList.toggle('selected', option.textContent === season);
+                        option.classList.toggle('selected', option.dataset.season === season);
                     });
                 });
                 seasonOptions.appendChild(button);
@@ -1548,12 +1537,12 @@
                     ? currentSeason
                     : (seasons.includes(data.defaultSeason) ? data.defaultSeason : seasons[0]);
                 renderSeasonOptions(seasons);
-                applySeasonTheme();
+                applySeasonBackground();
             } catch (error) {
                 console.error(error);
-                if (!['Kord Breach', 'UNTAR'].includes(currentSeason)) currentSeason = 'Kord Breach';
+                if (!['Kord Breach', 'UNTAR', 'UNTAR Control'].includes(currentSeason)) currentSeason = 'Kord Breach';
                 renderSeasonOptions(['Kord Breach', 'UNTAR']);
-                applySeasonTheme();
+                applySeasonBackground();
                 const message = document.getElementById('season-error');
                 if (message) message.textContent = 'Не удалось загрузить список сезонов. Показаны встроенные сезоны.';
             }
@@ -1562,6 +1551,7 @@
         function enterSeason() {
             seasonSelection.hidden = true;
             mapSelection.hidden = false;
+            applySeasonTheme();
             loadMapCardMeta();
         }
 
@@ -1603,7 +1593,7 @@
                 if (!seasonsResponse.ok) throw new Error('Season was created but the list could not be refreshed');
                 const seasonsData = await seasonsResponse.json();
                 renderSeasonOptions(seasonsData.seasons);
-                applySeasonTheme();
+                applySeasonBackground();
                 input.value = '';
             } catch (error) {
                 console.error(error);
@@ -2729,9 +2719,6 @@
             const form = document.getElementById('editor-login-form');
             const logoutRow = document.getElementById('editor-logout-row');
             const status = document.getElementById('editor-status');
-            const seasonForm = document.getElementById('season-editor-login-form');
-            const seasonLogoutRow = document.getElementById('season-editor-logout-row');
-            const seasonStatus = document.getElementById('season-editor-status');
             const seasonCreate = document.getElementById('season-create');
             const controls = document.getElementById('editor-controls');
             const lightboxEdit = document.getElementById('lightbox-edit');
@@ -2741,10 +2728,6 @@
                 logoutRow.style.display = 'flex';
                 status.textContent = 'Редактор: включён';
                 status.classList.add('on');
-                seasonForm.style.display = 'none';
-                seasonLogoutRow.style.display = 'flex';
-                seasonStatus.textContent = 'Редактор: включён';
-                seasonStatus.classList.add('on');
                 seasonCreate.classList.add('visible');
                 controls.hidden = false;
                 lightboxEdit?.classList.add('visible');
@@ -2754,10 +2737,6 @@
                 logoutRow.style.display = 'none';
                 status.textContent = 'Редактор: выключен';
                 status.classList.remove('on');
-                seasonForm.style.display = 'block';
-                seasonLogoutRow.style.display = 'none';
-                seasonStatus.textContent = 'Редактор: выключен';
-                seasonStatus.classList.remove('on');
                 seasonCreate.classList.remove('visible');
                 controls.hidden = true;
                 lightboxEdit?.classList.remove('visible');
@@ -2765,7 +2744,8 @@
             }
         }
 
-        async function editorLogin(inputId = 'editor-password') {
+        async function editorLogin() {
+            const inputId = 'editor-password';
             const input = document.getElementById(inputId);
             try {
                 const res = await fetch('/api/login', {
@@ -2809,10 +2789,6 @@
         document.getElementById('editor-password').addEventListener('keydown', (e) => {
             if (e.key === 'Enter') editorLogin();
         });
-        document.getElementById('season-editor-password').addEventListener('keydown', (e) => {
-            if (e.key === 'Enter') editorLogin('season-editor-password');
-        });
-
         applyEditorUI();
         loadSeasons();
 
