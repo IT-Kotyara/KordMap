@@ -1,66 +1,199 @@
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 const ROOT = __dirname;
 const DATA_DIR = path.join(ROOT, 'data');
+const SEASONS_DIR = path.join(DATA_DIR, 'seasons');
+const SUBMISSIONS_DIR = path.join(DATA_DIR, 'submissions');
 const EDITOR_PASSWORD = process.env.EDITOR_PASSWORD || 'mtdv26';
+const DEFAULT_SEASONS = ['Kord Breach', 'UNTAR'];
+const editorTokens = new Set();
 
 app.use(express.json({ limit: '20mb' }));
 
-if (!fs.existsSync(DATA_DIR)) {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
+fs.mkdirSync(SEASONS_DIR, { recursive: true });
+fs.mkdirSync(SUBMISSIONS_DIR, { recursive: true });
+DEFAULT_SEASONS.forEach((season) => {
+  fs.mkdirSync(path.join(SEASONS_DIR, season), { recursive: true });
+});
+
+function isValidName(value) {
+  return typeof value === 'string'
+    && value.length > 0
+    && value.length <= 40
+    && /^[\p{L}\p{N} _-]+$/u.test(value);
+}
+
+function getSeasonDirectory(season) {
+  if (!isValidName(season)) return null;
+  const directory = path.resolve(SEASONS_DIR, season);
+  return directory.startsWith(`${SEASONS_DIR}${path.sep}`) ? directory : null;
+}
+
+function isEditor(req) {
+  const token = (req.get('authorization') || '').replace(/^Bearer\s+/i, '');
+  return token && editorTokens.has(token);
+}
+
+function isValidMap(map) {
+  return typeof map === 'string' && /^[a-zA-Zа-яА-ЯёЁ0-9_-]+$/u.test(map);
 }
 
 app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, 'index.html'));
-})
+});
+
+app.get('/api/seasons', (_req, res) => {
+  try {
+    const seasons = fs.readdirSync(SEASONS_DIR, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name)
+      .sort((a, b) => a.localeCompare(b));
+    return res.json({ seasons, defaultSeason: 'Kord Breach' });
+  } catch (e) {
+    console.error(e);
+    return res.status(500).json({ error: 'Could not load seasons' });
+  }
+});
 
 app.post('/api/login', (req, res) => {
-    console.log('POST /api/login');
-    const { password } = req.body || {};
+  const { password } = req.body || {};
 
-    if (password !== EDITOR_PASSWORD) {
-        return res.status(401).json({ error: 'Unauthorized' });
-    }
+  if (password !== EDITOR_PASSWORD) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
 
-    try {
-        return res.json({ ok: true });
-    } catch (e) {
-        console.error(e);
-        return res.status(500).json({ error: 'Unexpected error, login failed' });
-    }
+  const token = crypto.randomBytes(32).toString('hex');
+  editorTokens.add(token);
+  return res.json({ ok: true, token });
 });
 
 app.post('/api/save-points', (req, res) => {
-  console.log('POST /api/save-points', req.body?.map);
-  const { map, points } = req.body || {};
+  if (!isEditor(req)) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
 
-  if (!map || !Array.isArray(points)) {
+  const { map, points, season } = req.body || {};
+  const seasonDirectory = getSeasonDirectory(season);
+  if (!seasonDirectory || !fs.existsSync(seasonDirectory) || !isValidMap(map) || !Array.isArray(points)) {
     return res.status(400).json({ error: 'Invalid body' });
   }
-  if (!/^[a-zA-Zа-яА-ЯёЁ0-9_-]+$/u.test(map)) {
-    return res.status(400).json({ error: 'Invalid map name' });
-  }
 
-  const filePath = path.join(DATA_DIR, `${map}-points.json`);
+  const filePath = path.join(seasonDirectory, `${map}-points.json`);
   try {
     fs.writeFileSync(
       filePath,
-      JSON.stringify({ map, points }, null, 2),
+      JSON.stringify({ map, season, points }, null, 2),
       'utf8'
     );
-    return res.json({ ok: true, path: `/data/${map}-points.json` });
+    return res.json({ ok: true, path: `/data/seasons/${encodeURIComponent(season)}/${map}-points.json` });
   } catch (e) {
     console.error(e);
     return res.status(500).json({ error: 'Write failed' });
   }
 });
 
+app.get('/api/points', (req, res) => {
+  const { map, season } = req.query;
+  const seasonDirectory = getSeasonDirectory(season);
+  if (!seasonDirectory || !fs.existsSync(seasonDirectory) || !isValidMap(map)) {
+    return res.status(400).json({ error: 'Invalid map or season' });
+  }
+
+  const filePath = path.join(seasonDirectory, `${map}-points.json`);
+  try {
+    if (fs.existsSync(filePath)) {
+      return res.sendFile(filePath);
+    }
+
+    // Keep existing default-season data visible after moving to season folders.
+    const legacyPath = path.join(DATA_DIR, `${map}-points.json`);
+    if (season === 'Kord Breach' && fs.existsSync(legacyPath)) {
+      return res.sendFile(legacyPath);
+    }
+    return res.status(404).json({ error: 'Points not found' });
+  } catch (e) {
+    console.error(e);
+    return res.status(500).json({ error: 'Could not load points' });
+  }
+});
+
+app.post('/api/seasons', (req, res) => {
+  if (!isEditor(req)) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+
+  const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+  if (!isValidName(name)) {
+    return res.status(400).json({ error: 'Season names may contain letters, numbers, spaces, _ and - (up to 40 characters)' });
+  }
+
+  const seasonDirectory = getSeasonDirectory(name);
+  const existing = fs.readdirSync(SEASONS_DIR, { withFileTypes: true })
+    .some((entry) => entry.isDirectory() && entry.name.toLocaleLowerCase() === name.toLocaleLowerCase());
+  if (existing) {
+    return res.status(409).json({ error: 'Season already exists' });
+  }
+
+  try {
+    fs.mkdirSync(seasonDirectory);
+    return res.status(201).json({ ok: true, name });
+  } catch (e) {
+    console.error(e);
+    return res.status(500).json({ error: 'Could not create season' });
+  }
+});
+
+app.post('/api/submissions', (req, res) => {
+  const { season, map, point } = req.body || {};
+  const seasonDirectory = getSeasonDirectory(season);
+  if (!seasonDirectory || !fs.existsSync(seasonDirectory) || !isValidMap(map)
+      || !point || typeof point !== 'object'
+      || !Number.isFinite(point.x) || !Number.isFinite(point.y)
+      || typeof point.floor !== 'string' || !/^floor-\d+$/.test(point.floor)
+      || typeof point.iconType !== 'string' || !point.iconType.trim()
+      || typeof point.details !== 'string' || point.details.length > 10000
+      || (point.image !== null && point.image !== undefined
+        && (typeof point.image !== 'string' || point.image.length > 18 * 1024 * 1024))) {
+    return res.status(400).json({ error: 'Invalid submission' });
+  }
+
+  const submissionDirectory = path.join(SUBMISSIONS_DIR, season);
+  const filePath = path.join(submissionDirectory, `${map}-submissions.json`);
+  const submission = {
+    ...point,
+    id: crypto.randomUUID(),
+    submittedAt: new Date().toISOString()
+  };
+  try {
+    fs.mkdirSync(submissionDirectory, { recursive: true });
+    const submissions = fs.existsSync(filePath)
+      ? JSON.parse(fs.readFileSync(filePath, 'utf8'))
+      : [];
+    if (!Array.isArray(submissions)) {
+      return res.status(500).json({ error: 'Submission store is invalid' });
+    }
+    submissions.push(submission);
+    const tempPath = `${filePath}.tmp`;
+    fs.writeFileSync(tempPath, JSON.stringify(submissions, null, 2), 'utf8');
+    fs.renameSync(tempPath, filePath);
+    return res.status(201).json({ ok: true });
+  } catch (e) {
+    console.error(e);
+    return res.status(500).json({ error: 'Could not save submission' });
+  }
+});
+
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true, dataDir: DATA_DIR });
+});
+
+app.use('/data/submissions', (_req, res) => {
+  res.sendStatus(404);
 });
 
 app.use(express.static(ROOT));

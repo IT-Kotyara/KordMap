@@ -41,6 +41,20 @@
             --safe-bottom: env(safe-area-inset-bottom, 0px);
             --safe-top: env(safe-area-inset-top, 0px);
         }
+        :root[data-season="untar"] {
+            --bg-base: #081522;
+            --bg-panel: #102437;
+            --bg-card: #18364d;
+            --bg-hover: #214b67;
+            --border: #38617a;
+            --text-main: #d7e7ef;
+            --text-muted: #9ab5c5;
+            --accent: #65b9e8;
+            --accent-hover: #92d2f3;
+            --accent-dim: rgba(101, 185, 232, 0.18);
+            --btn-success: #285d78;
+            --btn-success-hover: #347495;
+        }
 
         html, body {
             margin: 0;
@@ -164,6 +178,80 @@
             pointer-events: none;
         }
         #map-selector > * { position: relative; z-index: 1; }
+        .season-selection,
+        .map-selection {
+            width: min(100%, 1100px);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .season-selection p {
+            max-width: 680px;
+            margin: 0 16px 18px;
+            color: #e4e6e8;
+            text-align: center;
+            line-height: 1.5;
+            text-shadow: 1px 1px 3px #000;
+        }
+        .season-options {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+            gap: 14px;
+            width: min(100% - 32px, 700px);
+        }
+        .season-option {
+            min-height: 84px;
+            padding: 18px;
+            border: 2px solid var(--border);
+            border-radius: 4px;
+            background: rgba(12, 16, 20, 0.86);
+            color: #f3f5f6;
+            font-size: 1.2rem;
+            font-weight: bold;
+            text-transform: uppercase;
+            cursor: pointer;
+        }
+        .season-option.selected,
+        .season-option:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+        .season-continue,
+        .season-create button,
+        .submit-point-button {
+            border: 1px solid var(--accent);
+            border-radius: 3px;
+            background: var(--accent);
+            color: #071017;
+            padding: 11px 18px;
+            font-weight: bold;
+            cursor: pointer;
+            text-transform: uppercase;
+        }
+        .season-continue { margin: 16px 0; }
+        .season-editor {
+            width: min(100% - 32px, 500px);
+            margin: 12px 0 32px;
+            background: rgba(8, 12, 16, 0.9);
+            border: 1px solid var(--border);
+        }
+        .season-editor .editor-login { border: 0; }
+        .season-create {
+            display: none;
+            padding: 0 15px 15px;
+        }
+        .season-create.visible { display: block; }
+        .season-create input {
+            width: 100%;
+            padding: 10px 12px;
+            margin: 0 0 8px;
+            border: 1px solid var(--border);
+            background: var(--bg-card);
+            color: var(--text-main);
+        }
+        .season-editor .editor-status,
+        .season-editor .editor-login input { color: var(--text-main); }
+        .season-editor .editor-login-actions button.primary { color: #071017; }
 
         #map-selector h1 {
             color: var(--accent);
@@ -650,6 +738,69 @@
             transition: color 0.2s;
         }
         .sidebar-footer a:hover { color: var(--accent-hover); text-decoration: underline; }
+        .submit-point-button {
+            display: block;
+            width: 100%;
+            margin-top: 16px;
+            padding: 10px;
+            font-size: 0.75rem;
+        }
+        .submission-hint {
+            display: none;
+            position: fixed;
+            top: calc(12px + var(--safe-top));
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 90;
+            max-width: calc(100vw - 24px);
+            padding: 12px 16px;
+            border: 1px solid var(--accent);
+            border-radius: 4px;
+            background: var(--bg-panel);
+            color: var(--text-main);
+            text-align: center;
+        }
+        .submission-hint.visible { display: block; }
+        .map-context-menu {
+            display: none;
+            position: fixed;
+            z-index: 95;
+            min-width: 210px;
+            padding: 8px;
+            border: 1px solid var(--border);
+            background: var(--bg-panel);
+            box-shadow: 0 8px 24px rgba(0,0,0,.55);
+        }
+        .map-context-menu.visible { display: block; }
+        .map-context-menu button {
+            width: 100%;
+            border: 0;
+            background: var(--bg-card);
+            color: var(--text-main);
+            padding: 11px;
+            text-align: left;
+            cursor: pointer;
+        }
+        .map-context-menu button:hover { color: var(--accent); background: var(--bg-hover); }
+        .submission-instructions {
+            padding: 10px;
+            margin: 0 0 12px;
+            background: var(--bg-card);
+            color: var(--text-main);
+            font-size: .82rem;
+            line-height: 1.5;
+        }
+        .submission-coordinates { color: var(--accent); }
+        .submission-modal select {
+            width: 100%;
+            padding: 10px;
+            margin: 0 0 14px;
+            border: 1px solid var(--border);
+            background: var(--bg-card);
+            color: var(--text-main);
+        }
+        .season-selection[hidden],
+        .map-selection[hidden] { display: none !important; }
 
         .sheet-backdrop {
             display: none;
@@ -1037,6 +1188,32 @@
 <body>
 
     <div id="map-selector">
+        <section class="season-selection" id="season-selection">
+            <h1>Выберите сезон</h1>
+            <p>Выберите сезон, чтобы открыть его карты и отдельные данные точек. По умолчанию выбран Kord Breach.</p>
+            <div class="season-options" id="season-options"></div>
+            <button type="button" class="season-continue" onclick="enterSeason()">Продолжить</button>
+            <p id="season-error" role="status"></p>
+            <div class="season-editor">
+                <div class="editor-login">
+                    <div class="editor-status" id="season-editor-status">Редактор: выключен</div>
+                    <div id="season-editor-login-form">
+                        <input type="password" id="season-editor-password" placeholder="Пароль редактора" autocomplete="current-password">
+                        <div class="editor-login-actions">
+                            <button type="button" class="primary" onclick="editorLogin('season-editor-password')">Войти</button>
+                        </div>
+                    </div>
+                    <div class="editor-login-actions" id="season-editor-logout-row" style="display:none;">
+                        <button type="button" onclick="editorLogout()">Выйти</button>
+                    </div>
+                </div>
+                <div class="season-create" id="season-create">
+                    <input type="text" id="new-season-name" maxlength="40" placeholder="Название нового сезона">
+                    <button type="button" onclick="createSeason()">Создать сезон</button>
+                </div>
+            </div>
+        </section>
+        <section class="map-selection" id="map-selection" hidden>
         <h1>Выберите карту</h1>
         <div class="map-grid">
             <div class="map-card" onclick="initMap('таможня')">Таможня</div>
@@ -1063,6 +1240,7 @@
                 </a>
             </div>
         </div>
+        </section>
     </div>
     <a class="donate-button" href="https://www.donationalerts.com/r/v1shnevskyy" target="_blank" rel="noopener noreferrer" title="Поддержать нас">Поддержать нас 💸</a>
 
@@ -1134,6 +1312,7 @@
                     Document locations by <a href="https://t.me/metadvij" target="_blank" rel="noopener noreferrer">Metadvij community</a><br><br>
                     Map SVGs by <a href="https://github.com/the-hideout/tarkov-dev-svg-maps/" target="_blank" rel="noopener noreferrer">Shebuka</a> and <a href="https://reemr.se/" target="_blank" rel="noopener noreferrer">RE3MR</a><br>
                     Shared and modified under <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-NC-SA 4.0</a>
+                    <button type="button" class="submit-point-button" onclick="beginSubmissionPlacement()">Предложить точку</button>
                 </div>
             </div>
         </nav>
@@ -1146,6 +1325,32 @@
             <div id="viewer-description" class="viewer-description"></div>
             <div id="viewer-content"></div>
             <button type="button" id="viewer-delete" class="viewer-delete" hidden onclick="deleteCurrentPoint()">Удалить</button>
+        </div>
+    </div>
+
+    <div class="submission-hint" id="submission-hint">Нажмите на место на карте, чтобы выбрать точку для предложения.</div>
+    <div class="map-context-menu" id="map-context-menu">
+        <button type="button" onclick="submitAtContextLocation()">Предложить точку здесь</button>
+    </div>
+    <div id="submission-modal" class="modal-overlay submission-modal">
+        <div class="modal-content">
+            <h3>Предложить точку</h3>
+            <div class="submission-instructions">
+                1. Выберите место правым кликом по карте или кнопкой «Предложить точку» в меню слева.<br>
+                2. Укажите тип документа и, если нужно, добавьте описание или изображение.<br>
+                3. Отправьте предложение редакторам на проверку. Оно не появится на карте до одобрения.
+            </div>
+            <p class="submission-coordinates" id="submission-coordinates">Место не выбрано</p>
+            <label for="submission-icon">Тип документа:</label>
+            <select id="submission-icon" required></select>
+            <label for="submission-details">Описание (необязательно):</label>
+            <textarea id="submission-details" maxlength="10000" placeholder="Что следует знать об этой точке?"></textarea>
+            <label for="submission-image">Изображение (необязательно):</label>
+            <input id="submission-image" type="file" accept="image/*">
+            <div class="modal-actions">
+                <button class="btn-cancel" type="button" onclick="closeSubmissionModal()">Отмена</button>
+                <button class="btn-save" type="button" onclick="sendSubmission()">Отправить</button>
+            </div>
         </div>
     </div>
 
@@ -1196,7 +1401,9 @@
         <button type="button" id="lightbox-edit">Редактировать</button>
     </div>
     <script>
-        let isEditor = false;
+        const editorTokenKey = 'kordmap_editor_token';
+        let editorToken = sessionStorage.getItem(editorTokenKey) || '';
+        let isEditor = Boolean(editorToken);
         
         // Global Map State
         let viewBox = { x: 0, y: 0, w: 1000, h: 1000 };
@@ -1209,6 +1416,9 @@
 
         // App State
         let currentMap = '';
+        let currentSeason = 'Kord Breach';
+        let submissionCoords = null;
+        let submissionPlacementMode = false;
         let activeFloorId = null;
         let mode = 'VIEW';
         let pointsData = [];
@@ -1234,6 +1444,9 @@
         // DOM Elements
         const appContainer = document.getElementById('app-container');
         const mapSelector = document.getElementById('map-selector');
+        const seasonSelection = document.getElementById('season-selection');
+        const mapSelection = document.getElementById('map-selection');
+        const seasonOptions = document.getElementById('season-options');
         const mapWrapper = document.getElementById('map-wrapper');
         const floorMenu = document.getElementById('floor-menu');
         const mapTitle = document.getElementById('current-map-title');
@@ -1250,6 +1463,9 @@
         const lightboxImg = document.getElementById('lightbox-img');
         const lightboxClose = document.getElementById('lightbox-close');
         const createModal = document.getElementById('create-modal');
+        const submissionModal = document.getElementById('submission-modal');
+        const contextMenu = document.getElementById('map-context-menu');
+        const submissionHint = document.getElementById('submission-hint');
 
         const iconSelect = document.getElementById('icon-select');
         const selectItems = document.getElementById('select-items');
@@ -1258,6 +1474,114 @@
 
         const legendContainer = document.getElementById('legend-container');
         const legendMenu = document.getElementById('legend-menu');
+
+        function applySeasonTheme() {
+            document.documentElement.dataset.season =
+                currentSeason.toLocaleLowerCase() === 'untar' ? 'untar' : 'kord-breach';
+            const selectedSeason = currentSeason;
+            const backgroundName = `${selectedSeason.toLocaleLowerCase().trim().replace(/\s+/g, '-')}_mtdv.webp`;
+            mapSelector.style.backgroundImage = "url('kord_mtdv.webp')";
+            if (selectedSeason.toLocaleLowerCase() !== 'kord breach') {
+                const background = new Image();
+                background.onload = () => {
+                    if (currentSeason === selectedSeason) {
+                        mapSelector.style.backgroundImage = `url('${backgroundName}')`;
+                    }
+                };
+                background.onerror = () => {
+                    if (currentSeason === selectedSeason) {
+                        mapSelector.style.backgroundImage = "url('kord_mtdv.webp')";
+                    }
+                };
+                background.src = backgroundName;
+            }
+        }
+
+        function renderSeasonOptions(seasons) {
+            seasonOptions.replaceChildren();
+            seasons.forEach((season) => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'season-option';
+                button.textContent = season;
+                button.classList.toggle('selected', season === currentSeason);
+                button.addEventListener('click', () => {
+                    currentSeason = season;
+                    applySeasonTheme();
+                    seasonOptions.querySelectorAll('.season-option').forEach((option) => {
+                        option.classList.toggle('selected', option.textContent === season);
+                    });
+                });
+                seasonOptions.appendChild(button);
+            });
+        }
+
+        async function loadSeasons() {
+            try {
+                const response = await fetch('/api/seasons');
+                if (!response.ok) throw new Error('Could not load seasons');
+                const data = await response.json();
+                const seasons = Array.isArray(data.seasons) ? data.seasons : [];
+                if (seasons.length === 0) throw new Error('No seasons are configured');
+                currentSeason = seasons.includes(currentSeason)
+                    ? currentSeason
+                    : (seasons.includes(data.defaultSeason) ? data.defaultSeason : seasons[0]);
+                renderSeasonOptions(seasons);
+                applySeasonTheme();
+            } catch (error) {
+                console.error(error);
+                if (!['Kord Breach', 'UNTAR'].includes(currentSeason)) currentSeason = 'Kord Breach';
+                renderSeasonOptions(['Kord Breach', 'UNTAR']);
+                applySeasonTheme();
+                const message = document.getElementById('season-error');
+                if (message) message.textContent = 'Не удалось загрузить список сезонов. Показаны встроенные сезоны.';
+            }
+        }
+
+        function enterSeason() {
+            seasonSelection.hidden = true;
+            mapSelection.hidden = false;
+            loadMapCardMeta();
+        }
+
+        document.addEventListener('click', (event) => {
+            if (!contextMenu.contains(event.target)) contextMenu.classList.remove('visible');
+        });
+
+        async function createSeason() {
+            const input = document.getElementById('new-season-name');
+            const name = input.value.trim();
+            if (!name) {
+                alert('Введите название сезона');
+                input.focus();
+                return;
+            }
+            try {
+                const response = await fetch('/api/seasons', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json; charset=utf-8',
+                        Authorization: `Bearer ${editorToken}`
+                    },
+                    body: JSON.stringify({ name })
+                });
+                const data = await response.json();
+                if (!response.ok) {
+                    alert(data.error || 'Не удалось создать сезон');
+                    return;
+                }
+                currentSeason = data.name;
+                const seasonsResponse = await fetch('/api/seasons');
+                if (!seasonsResponse.ok) throw new Error('Season was created but the list could not be refreshed');
+                const seasonsData = await seasonsResponse.json();
+                renderSeasonOptions(seasonsData.seasons);
+                applySeasonTheme();
+                input.value = '';
+            } catch (error) {
+                console.error(error);
+                alert(error.message || 'Ошибка сети при создании сезона');
+            }
+        }
 
         // Sheet (mobile)
         function openSheet() {
@@ -1287,8 +1611,12 @@
             try {
                 const res = await fetch('/api/save-points', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json; charset=utf-8' },
+                    headers: {
+                        'Content-Type': 'application/json; charset=utf-8',
+                        Authorization: `Bearer ${editorToken}`
+                    },
                     body: JSON.stringify({
+                        season: currentSeason,
                         map: currentMap,
                         points: pointsData
                     })
@@ -1320,7 +1648,8 @@
                 const icons = new Set();
 
                 try {
-                    const res = await fetch(`/data/${mapName}-points.json`);
+                    const query = new URLSearchParams({ season: currentSeason, map: mapName });
+                    const res = await fetch(`/api/points?${query}`);
                     if (res.ok) {
                         const data = await res.json();
                         const points = Array.isArray(data.points) ? data.points : [];
@@ -1352,8 +1681,6 @@
             }));
         }
 
-        loadMapCardMeta();
-
         // 1. Initialization
         async function initMap(mapName) {
             currentMap = mapName;
@@ -1367,7 +1694,7 @@
 
             const svgPath = `map/${mapName}/${mapName}.svg`;
             const jsonPath = `map/${mapName}/mapdata.json`;
-            const pointsPath = `/data/${mapName}-points.json`;
+            const pointsPath = `/api/points?${new URLSearchParams({ season: currentSeason, map: mapName })}`;
 
             let availableFloors = [];
 
@@ -1455,6 +1782,9 @@
             setMode('VIEW');
             appContainer.classList.remove('active');
             mapSelector.style.display = 'flex';
+            seasonSelection.hidden = true;
+            mapSelection.hidden = false;
+            loadMapCardMeta();
         }
 
         function buildIconDropdown() {
@@ -1746,6 +2076,95 @@
         }
 
         // 6. Pan, Zoom & Map Clicks
+        function beginSubmissionPlacement() {
+            if (!currentMap) {
+                alert('Сначала откройте карту');
+                return;
+            }
+            submissionPlacementMode = true;
+            contextMenu.classList.remove('visible');
+            submissionHint.classList.add('visible');
+            closeSheet();
+        }
+
+        function openSubmissionModal(coords) {
+            submissionCoords = {
+                floor: coords.floor === 'floor-0' ? 'floor-1' : coords.floor,
+                x: coords.x,
+                y: coords.y
+            };
+            const iconSelect = document.getElementById('submission-icon');
+            iconSelect.replaceChildren();
+            availableIcons.forEach((iconName) => {
+                const option = document.createElement('option');
+                option.value = iconName;
+                option.textContent = iconName;
+                iconSelect.appendChild(option);
+            });
+            if (availableIcons.length === 0) {
+                const option = document.createElement('option');
+                option.value = '';
+                option.textContent = 'Для этой карты нет типов документов';
+                iconSelect.appendChild(option);
+            }
+            document.getElementById('submission-details').value = '';
+            document.getElementById('submission-image').value = '';
+            document.getElementById('submission-coordinates').textContent =
+                `${currentMap} · ${submissionCoords.floor} · ${submissionCoords.x.toFixed(1)}, ${submissionCoords.y.toFixed(1)}`;
+            submissionModal.classList.add('active');
+        }
+
+        function closeSubmissionModal() {
+            submissionModal.classList.remove('active');
+            submissionCoords = null;
+        }
+
+        function submitAtContextLocation() {
+            contextMenu.classList.remove('visible');
+            if (submissionCoords) openSubmissionModal(submissionCoords);
+        }
+
+        async function sendSubmission() {
+            if (!submissionCoords || !currentMap) {
+                alert('Выберите место на карте перед отправкой');
+                return;
+            }
+            const iconType = document.getElementById('submission-icon').value;
+            if (!iconType) {
+                alert('Для этой карты нельзя выбрать тип документа');
+                return;
+            }
+
+            try {
+                const imageFile = document.getElementById('submission-image').files[0];
+                const image = imageFile ? await convertToBase64(imageFile) : null;
+                const response = await fetch('/api/submissions', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json; charset=utf-8' },
+                    body: JSON.stringify({
+                        season: currentSeason,
+                        map: currentMap,
+                        point: {
+                            ...submissionCoords,
+                            iconType,
+                            details: document.getElementById('submission-details').value.trim(),
+                            image
+                        }
+                    })
+                });
+                const data = await response.json();
+                if (!response.ok) {
+                    alert(data.error || 'Не удалось отправить предложение');
+                    return;
+                }
+                closeSubmissionModal();
+                alert('Предложение отправлено редакторам на проверку. Спасибо!');
+            } catch (error) {
+                console.error(error);
+                alert('Ошибка сети при отправке предложения');
+            }
+        }
+
         function setupPanAndZoom(svg) {
             const vbAttr = svg.getAttribute('viewBox');
             if (vbAttr) {
@@ -1889,7 +2308,35 @@
             svg.addEventListener('pointerup', onPointerUp);
             svg.addEventListener('pointercancel', onPointerUp);
 
+            svg.addEventListener('contextmenu', (e) => {
+                e.preventDefault();
+                const point = getSVGPoint(e.clientX, e.clientY);
+                submissionCoords = {
+                    floor: activeFloorId || 'floor-1',
+                    x: point.x,
+                    y: point.y
+                };
+                const menuWidth = 230;
+                const menuHeight = 52;
+                contextMenu.style.left = `${Math.min(e.clientX, window.innerWidth - menuWidth - 8)}px`;
+                contextMenu.style.top = `${Math.min(e.clientY, window.innerHeight - menuHeight - 8)}px`;
+                contextMenu.classList.add('visible');
+            });
+
             svg.addEventListener('click', (e) => {
+                if (submissionPlacementMode && !hasMoved) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    submissionPlacementMode = false;
+                    submissionHint.classList.remove('visible');
+                    const point = getSVGPoint(e.clientX, e.clientY);
+                    openSubmissionModal({
+                        floor: activeFloorId || 'floor-1',
+                        x: point.x,
+                        y: point.y
+                    });
+                    return;
+                }
                 if (hasMoved || mode !== 'ADD' || !isEditor || !activeFloorId || e.target.closest('.map-point')) return;
                 const svgP = getSVGPoint(e.clientX, e.clientY);
                 pendingPointCoords = { floor: activeFloorId, x: svgP.x, y: svgP.y };
@@ -1975,7 +2422,7 @@
             }
 
             g.addEventListener('click', (e) => {
-                if (mode === 'VIEW') {
+                if (mode === 'VIEW' && !submissionPlacementMode) {
                     e.stopPropagation();
                     showViewer(pointData, e.clientX, e.clientY);
                 }
@@ -2176,6 +2623,10 @@
                 closeViewer();
                 lightbox.classList.remove('active');
                 if (createModal.classList.contains('active')) cancelCreate();
+                if (submissionModal.classList.contains('active')) closeSubmissionModal();
+                submissionPlacementMode = false;
+                submissionHint.classList.remove('visible');
+                contextMenu.classList.remove('visible');
                 closeSheet();
             }
         });
@@ -2192,6 +2643,10 @@
             const form = document.getElementById('editor-login-form');
             const logoutRow = document.getElementById('editor-logout-row');
             const status = document.getElementById('editor-status');
+            const seasonForm = document.getElementById('season-editor-login-form');
+            const seasonLogoutRow = document.getElementById('season-editor-logout-row');
+            const seasonStatus = document.getElementById('season-editor-status');
+            const seasonCreate = document.getElementById('season-create');
             const controls = document.getElementById('editor-controls');
             const lightboxEdit = document.getElementById('lightbox-edit');
 
@@ -2200,6 +2655,11 @@
                 logoutRow.style.display = 'flex';
                 status.textContent = 'Редактор: включён';
                 status.classList.add('on');
+                seasonForm.style.display = 'none';
+                seasonLogoutRow.style.display = 'flex';
+                seasonStatus.textContent = 'Редактор: включён';
+                seasonStatus.classList.add('on');
+                seasonCreate.classList.add('visible');
                 controls.hidden = false;
                 lightboxEdit?.classList.add('visible');
                 updateViewerDeleteButton();
@@ -2208,14 +2668,19 @@
                 logoutRow.style.display = 'none';
                 status.textContent = 'Редактор: выключен';
                 status.classList.remove('on');
-                controls.hidden = "until-found";
+                seasonForm.style.display = 'block';
+                seasonLogoutRow.style.display = 'none';
+                seasonStatus.textContent = 'Редактор: выключен';
+                seasonStatus.classList.remove('on');
+                seasonCreate.classList.remove('visible');
+                controls.hidden = true;
                 lightboxEdit?.classList.remove('visible');
                 if (mode === 'ADD' || mode === 'MOVE') setMode('VIEW');
             }
         }
 
-        async function editorLogin() {
-            const input = document.getElementById('editor-password');
+        async function editorLogin(inputId = 'editor-password') {
+            const input = document.getElementById(inputId);
             try {
                 const res = await fetch('/api/login', {
                     method: 'POST',
@@ -2230,8 +2695,10 @@
                     input.focus();
                     return false;
                 } else {
+                    const data = await res.json();
+                    editorToken = data.token;
+                    sessionStorage.setItem(editorTokenKey, editorToken);
                     isEditor = true;
-                    sessionStorage.setItem('kordmap_editor', '1');
                     input.value = '';
                     applyEditorUI();
                 }
@@ -2245,7 +2712,8 @@
 
         function editorLogout() {
             isEditor = false;
-            sessionStorage.removeItem('kordmap_editor');
+            editorToken = '';
+            sessionStorage.removeItem(editorTokenKey);
             applyEditorUI();
             closeViewer();
             closeLightbox();
@@ -2255,11 +2723,12 @@
         document.getElementById('editor-password').addEventListener('keydown', (e) => {
             if (e.key === 'Enter') editorLogin();
         });
+        document.getElementById('season-editor-password').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') editorLogin('season-editor-password');
+        });
 
-        if (sessionStorage.getItem('kordmap_editor') === '1') {
-            isEditor = true;
-        }
         applyEditorUI();
+        loadSeasons();
 
         function buildEditIconDropdown(selected) {
             editSelectItems.innerHTML = '';
