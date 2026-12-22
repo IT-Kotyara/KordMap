@@ -122,32 +122,6 @@ app.get('/api/points', (req, res) => {
   }
 });
 
-app.post('/api/seasons', (req, res) => {
-  if (!isEditor(req)) {
-    return res.status(401).json({ error: 'Unauthorized' });
-  }
-
-  const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
-  if (!isValidName(name)) {
-    return res.status(400).json({ error: 'Season names may contain letters, numbers, spaces, _ and - (up to 40 characters)' });
-  }
-
-  const seasonDirectory = getSeasonDirectory(name);
-  const existing = fs.readdirSync(SEASONS_DIR, { withFileTypes: true })
-    .some((entry) => entry.isDirectory() && entry.name.toLocaleLowerCase() === name.toLocaleLowerCase());
-  if (existing) {
-    return res.status(409).json({ error: 'Season already exists' });
-  }
-
-  try {
-    fs.mkdirSync(seasonDirectory);
-    return res.status(201).json({ ok: true, name });
-  } catch (e) {
-    console.error(e);
-    return res.status(500).json({ error: 'Could not create season' });
-  }
-});
-
 app.get('/api/submissions', (req, res) => {
   if (!isEditor(req)) {
     return res.status(401).json({ error: 'Unauthorized' });
@@ -173,6 +147,80 @@ app.get('/api/submissions', (req, res) => {
   } catch (e) {
     console.error(e);
     return res.status(500).json({ error: 'Could not load submissions' });
+  }
+});
+
+app.post('/api/submissions/:id/approve', (req, res) => {
+  if (!isEditor(req)) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+
+  const { season, map } = req.body || {};
+  const seasonDirectory = getSeasonDirectory(season);
+  if (!seasonDirectory || !fs.existsSync(seasonDirectory) || !isValidMap(map)
+      || !/^[\w-]{1,80}$/.test(req.params.id)) {
+    return res.status(400).json({ error: 'Invalid map, season, or submission ID' });
+  }
+
+  const pointsPath = path.join(seasonDirectory, `${map}-points.json`);
+  const legacyPointsPath = path.join(DATA_DIR, `${map}-points.json`);
+  const submissionsPath = path.join(SUBMISSIONS_DIR, season, `${map}-submissions.json`);
+  try {
+    let pointsData;
+    if (fs.existsSync(pointsPath)) {
+      pointsData = JSON.parse(fs.readFileSync(pointsPath, 'utf8'));
+    } else if (season === 'Kord Breach' && fs.existsSync(legacyPointsPath)) {
+      pointsData = JSON.parse(fs.readFileSync(legacyPointsPath, 'utf8'));
+    } else {
+      pointsData = { map, season, points: [] };
+    }
+
+    if (!Array.isArray(pointsData.points)) {
+      return res.status(500).json({ error: 'Point store is invalid' });
+    }
+
+    const submissions = fs.existsSync(submissionsPath)
+      ? JSON.parse(fs.readFileSync(submissionsPath, 'utf8'))
+      : [];
+    if (!Array.isArray(submissions)) {
+      return res.status(500).json({ error: 'Submission store is invalid' });
+    }
+
+    const submissionIndex = submissions.findIndex((item) => String(item.id) === req.params.id);
+    const existingPoint = pointsData.points.find((point) => String(point.id) === req.params.id);
+    if (submissionIndex === -1 && !existingPoint) {
+      return res.status(404).json({ error: 'Submission not found' });
+    }
+
+    const submission = submissionIndex >= 0 ? submissions[submissionIndex] : existingPoint;
+    const point = {
+      id: String(submission.id),
+      floor: submission.floor,
+      x: submission.x,
+      y: submission.y,
+      iconType: submission.iconType,
+      details: submission.details || '',
+      image: submission.image || null
+    };
+    if (!existingPoint) pointsData.points.push(point);
+
+    const writeJsonAtomically = (filePath, value) => {
+      const tempPath = `${filePath}.${process.pid}.${crypto.randomUUID()}.tmp`;
+      fs.writeFileSync(tempPath, JSON.stringify(value, null, 2), 'utf8');
+      fs.renameSync(tempPath, filePath);
+    };
+
+    writeJsonAtomically(pointsPath, { map, season, points: pointsData.points });
+    if (submissionIndex >= 0) {
+      submissions.splice(submissionIndex, 1);
+      fs.mkdirSync(path.dirname(submissionsPath), { recursive: true });
+      writeJsonAtomically(submissionsPath, submissions);
+    }
+
+    return res.json({ ok: true, point });
+  } catch (e) {
+    console.error(e);
+    return res.status(500).json({ error: 'Could not approve submission' });
   }
 });
 
