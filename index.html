@@ -237,7 +237,6 @@
             color: #fff;
         }
         .season-continue,
-        .season-create button,
         .submit-point-button {
             border: 1px solid var(--accent);
             border-radius: 3px;
@@ -249,23 +248,6 @@
             text-transform: uppercase;
         }
         .season-continue { margin: 16px 0; }
-        .season-create {
-            display: none;
-            width: min(100% - 32px, 500px);
-            margin: 12px auto 32px;
-            padding: 15px;
-            background: rgba(8, 12, 16, 0.9);
-            border: 1px solid var(--border);
-        }
-        .season-create.visible { display: block; }
-        .season-create input {
-            width: 100%;
-            padding: 10px 12px;
-            margin: 0 0 8px;
-            border: 1px solid var(--border);
-            background: var(--bg-card);
-            color: var(--text-main);
-        }
 
         #map-selector h1 {
             color: var(--accent);
@@ -692,8 +674,36 @@
         }
         .suggestion-card-details { min-width: 0; }
         .suggestion-card-title { color: var(--accent); font-weight: bold; }
-        .suggested-point { cursor: help; }
+        .suggestion-approve {
+            flex: 0 0 auto;
+            border: 1px solid var(--accent);
+            border-radius: 2px;
+            background: var(--bg-panel);
+            color: var(--text-main);
+            padding: 7px 9px;
+            font-size: .68rem;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .suggestion-approve:hover { background: var(--accent); color: #000; }
+        .suggested-point { cursor: pointer; }
         .suggested-point image { pointer-events: none; }
+        .suggested-point .point-glow {
+            display: block;
+            fill: #fff;
+            opacity: .28;
+            filter: blur(1.5px);
+        }
+        .suggestion-question {
+            fill: #fff;
+            stroke: #081522;
+            stroke-width: .8px;
+            paint-order: stroke;
+            font-weight: bold;
+            text-anchor: middle;
+            dominant-baseline: central;
+            pointer-events: none;
+        }
 
         .legend-container, .options-container {
             border-bottom: 1px solid var(--border);
@@ -1260,10 +1270,6 @@
             <div class="season-options" id="season-options"></div>
             <button type="button" class="season-continue" onclick="enterSeason()">Продолжить</button>
             <p id="season-error" role="status"></p>
-            <div class="season-create" id="season-create">
-                <input type="text" id="new-season-name" maxlength="40" placeholder="Название нового сезона">
-                <button type="button" onclick="createSeason()">Создать сезон</button>
-            </div>
         </section>
         <section class="map-selection" id="map-selection" hidden>
         <button type="button" class="season-back-button" onclick="returnToSeasonSelection()">← Выбрать сезон</button>
@@ -1509,6 +1515,7 @@
         let pendingPointCoords = null;
         let draggedPoint = null;
         let currentViewedPointId = null;
+        let currentViewedPointIsSuggestion = false;
 
         // Base Sizes
         const POINT_RADIUS = 1.5;
@@ -1664,41 +1671,6 @@
         document.addEventListener('click', (event) => {
             if (!contextMenu.contains(event.target)) contextMenu.classList.remove('visible');
         });
-
-        async function createSeason() {
-            const input = document.getElementById('new-season-name');
-            const name = input.value.trim();
-            if (!name) {
-                alert('Введите название сезона');
-                input.focus();
-                return;
-            }
-            try {
-                const response = await fetch('/api/seasons', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json; charset=utf-8',
-                        Authorization: `Bearer ${editorToken}`
-                    },
-                    body: JSON.stringify({ name })
-                });
-                const data = await response.json();
-                if (!response.ok) {
-                    alert(data.error || 'Не удалось создать сезон');
-                    return;
-                }
-                currentSeason = data.name;
-                const seasonsResponse = await fetch('/api/seasons');
-                if (!seasonsResponse.ok) throw new Error('Season was created but the list could not be refreshed');
-                const seasonsData = await seasonsResponse.json();
-                renderSeasonOptions(seasonsData.seasons);
-                applySeasonBackground();
-                input.value = '';
-            } catch (error) {
-                console.error(error);
-                alert(error.message || 'Ошибка сети при создании сезона');
-            }
-        }
 
         // Sheet (mobile)
         function openSheet() {
@@ -2213,35 +2185,7 @@
             }
 
             suggestionsData.forEach((suggestion, index) => {
-                const group = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-                group.setAttribute('class', 'suggested-point');
-                group.setAttribute('transform', `translate(${suggestion.x}, ${suggestion.y})`);
-                group.dataset.floor = suggestion.floor || '';
-                group.dataset.suggestionIndex = String(index);
-                group.dataset.id = suggestion.id || String(index);
-
-                const title = document.createElementNS('http://www.w3.org/2000/svg', 'title');
-                title.textContent = [suggestion.iconType, suggestion.details].filter(Boolean).join(': ');
-                group.appendChild(title);
-
-                const marker = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-                marker.setAttribute('r', String(ICON_SIZE * 0.72));
-                marker.setAttribute('fill', 'rgba(255,255,255,.92)');
-                marker.setAttribute('stroke', '#1262a3');
-                marker.setAttribute('stroke-width', '1.2');
-                group.appendChild(marker);
-
-                if (suggestion.iconType) {
-                    const image = document.createElementNS('http://www.w3.org/2000/svg', 'image');
-                    image.setAttribute('href', `icons/${encodeURIComponent(suggestion.iconType)}.webp`);
-                    image.setAttribute('x', String(-ICON_SIZE / 2));
-                    image.setAttribute('y', String(-ICON_SIZE / 2));
-                    image.setAttribute('width', String(ICON_SIZE));
-                    image.setAttribute('height', String(ICON_SIZE));
-                    group.appendChild(image);
-                }
-                group.addEventListener('click', (event) => event.stopPropagation());
-                layer.appendChild(group);
+                renderPointToDOM(suggestion, 'suggestions-layer', true);
 
                 const card = document.createElement('div');
                 card.className = 'suggestion-card';
@@ -2262,11 +2206,55 @@
                 description.textContent = suggestion.details || 'Без описания';
                 details.append(heading, description);
                 card.appendChild(details);
+
+                const approveButton = document.createElement('button');
+                approveButton.type = 'button';
+                approveButton.className = 'suggestion-approve';
+                approveButton.textContent = 'Добавить в оригинальные';
+                approveButton.addEventListener('click', () => approveSuggestion(suggestion, approveButton));
+                card.appendChild(approveButton);
                 suggestionList.appendChild(card);
             });
             applySuggestionVisibility();
             updateSuggestionFloorVisibility();
             updatePointsScale();
+        }
+
+        async function approveSuggestion(suggestion, button) {
+            if (!isEditor || !currentMap) return;
+            button.disabled = true;
+            button.textContent = 'Добавление…';
+            try {
+                const response = await fetch(`/api/submissions/${encodeURIComponent(suggestion.id)}/approve`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json; charset=utf-8',
+                        Authorization: `Bearer ${editorToken}`
+                    },
+                    body: JSON.stringify({ season: currentSeason, map: currentMap })
+                });
+                const data = await response.json();
+                if (!response.ok) {
+                    if (response.status === 401) editorLogout();
+                    throw new Error(data.error || 'Не удалось добавить предложение');
+                }
+
+                if (!pointsData.some((point) => String(point.id) === String(data.point.id))) {
+                    pointsData.push(data.point);
+                    renderPointToDOM(data.point);
+                    updatePointsVisibility();
+                    updateLegendCounts();
+                }
+                if (String(currentViewedPointId) === String(data.point.id)) closeViewer();
+                suggestionsData = suggestionsData.filter((item) => String(item.id) !== String(suggestion.id));
+                renderSuggestions();
+                await persistPoints();
+            } catch (error) {
+                console.error(error);
+                alert(error.message || 'Ошибка при добавлении предложения');
+                button.disabled = false;
+                button.textContent = 'Добавить в оригинальные';
+            }
         }
 
         function updateSuggestionFloorVisibility() {
@@ -2386,6 +2374,7 @@
                 const circle = g.querySelector('circle:not(.point-glow)');
                 const glow = g.querySelector('.point-glow');
                 const arrow = g.querySelector('.floor-arrow');
+                const question = g.querySelector('.suggestion-question');
 
                 if (glow) {
                     glow.setAttribute('r', img ? currentIconSize * 0.7 : currentRadius * 3);
@@ -2398,6 +2387,11 @@
                 }
                 if (circle) {
                     circle.setAttribute('r', currentRadius);
+                }
+                if (question) {
+                    question.setAttribute('font-size', currentIconSize * 0.65);
+                    question.setAttribute('x', currentIconSize * 0.62);
+                    question.setAttribute('y', -currentIconSize * 0.62);
                 }
                 if (arrow) {
                     arrow.setAttribute('font-size', arrowSize);
@@ -2751,14 +2745,15 @@
             await persistPoints();
         }
 
-        function renderPointToDOM(pointData) {
+        function renderPointToDOM(pointData, layerId = 'points-layer', isSuggestion = false) {
             const svg = document.querySelector('.map-container svg');
-            const pointsLayer = svg.querySelector('#points-layer');
+            const pointsLayer = svg?.querySelector(`#${layerId}`);
             if (!pointsLayer) return;
 
             const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-            g.setAttribute('class', 'map-point');
+            g.setAttribute('class', isSuggestion ? 'map-point suggested-point' : 'map-point');
             g.setAttribute('data-id', pointData.id);
+            if (isSuggestion) g.dataset.floor = pointData.floor || '';
             g.setAttribute('transform', `translate(${pointData.x}, ${pointData.y})`);
 
             const title = document.createElementNS('http://www.w3.org/2000/svg', 'title');
@@ -2767,8 +2762,9 @@
 
             const glow = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
             glow.setAttribute('class', 'point-glow');
-            glow.setAttribute('r', ICON_SIZE * 0.7);
-            glow.setAttribute('fill', 'url(#point-glow-gradient)');
+            glow.setAttribute('r', ICON_SIZE * (isSuggestion ? 1.25 : 0.7));
+            glow.setAttribute('fill', isSuggestion ? '#fff' : 'url(#point-glow-gradient)');
+            if (isSuggestion) glow.setAttribute('opacity', '.28');
             g.appendChild(glow);
 
             if (pointData.iconType) {
@@ -2788,10 +2784,20 @@
                 g.appendChild(circle);
             }
 
+            if (isSuggestion) {
+                const question = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                question.setAttribute('class', 'suggestion-question');
+                question.setAttribute('font-size', String(ICON_SIZE * 0.65));
+                question.setAttribute('x', String(ICON_SIZE * 0.62));
+                question.setAttribute('y', String(-ICON_SIZE * 0.62));
+                question.textContent = '?';
+                g.appendChild(question);
+            }
+
             g.addEventListener('click', (e) => {
                 if (mode === 'VIEW' && !submissionPlacementMode) {
                     e.stopPropagation();
-                    showViewer(pointData, e.clientX, e.clientY);
+                    showViewer(pointData, e.clientX, e.clientY, isSuggestion);
                 }
             });
 
@@ -2799,8 +2805,9 @@
         }
 
         // 8. View & Delete Logic
-        function showViewer(pointData, screenX, screenY) {
+        function showViewer(pointData, screenX, screenY, isSuggestion = false) {
             currentViewedPointId = pointData.id;
+            currentViewedPointIsSuggestion = isSuggestion;
 
             viewerHeader.textContent = pointData.iconType || 'document Details';
 
@@ -2818,6 +2825,7 @@
             }
 
             viewer.classList.add('active');
+            updateViewerDeleteButton();
 
             if (window.innerWidth >= 768) {
                 viewer.style.left = (screenX + 15) + 'px';
@@ -2836,6 +2844,8 @@
         function closeViewer() {
             viewer.classList.remove('active');
             currentViewedPointId = null;
+            currentViewedPointIsSuggestion = false;
+            updateViewerDeleteButton();
         }
 
         function openLightbox(imgSrc) {
@@ -3010,7 +3020,6 @@
             const form = document.getElementById('editor-login-form');
             const logoutRow = document.getElementById('editor-logout-row');
             const status = document.getElementById('editor-status');
-            const seasonCreate = document.getElementById('season-create');
             const controls = document.getElementById('editor-controls');
             const lightboxEdit = document.getElementById('lightbox-edit');
 
@@ -3019,7 +3028,6 @@
                 logoutRow.style.display = 'flex';
                 status.textContent = 'Редактор: включён';
                 status.classList.add('on');
-                seasonCreate.classList.add('visible');
                 controls.hidden = false;
                 lightboxEdit?.classList.add('visible');
                 updateViewerDeleteButton();
@@ -3028,7 +3036,6 @@
                 logoutRow.style.display = 'none';
                 status.textContent = 'Редактор: выключен';
                 status.classList.remove('on');
-                seasonCreate.classList.remove('visible');
                 controls.hidden = true;
                 lightboxEdit?.classList.remove('visible');
                 showOriginalPoints = true;
@@ -3185,7 +3192,7 @@
         function updateViewerDeleteButton() {
             const btn = document.getElementById('viewer-delete');
             if (!btn) return;
-            btn.hidden = !isEditor;
+            btn.hidden = !isEditor || currentViewedPointIsSuggestion;
         }
 
         function setMode(newMode) {
