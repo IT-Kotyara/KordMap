@@ -650,7 +650,6 @@
         .viewer-approve {
             display: none;
             width: 100%;
-            margin-top: 10px;
             border: 1px solid var(--accent);
             border-radius: 2px;
             background: var(--accent);
@@ -662,6 +661,21 @@
             text-transform: uppercase;
             letter-spacing: 1px;
             cursor: pointer;
+        }
+        .viewer-actions {
+            display: flex;
+            gap: 8px;
+            margin-top: 10px;
+        }
+        .viewer-actions .viewer-approve,
+        .viewer-actions .viewer-delete {
+            flex: 1;
+            min-width: 0;
+            width: auto;
+            margin-top: 0;
+            padding-right: 8px;
+            padding-left: 8px;
+            font-size: .72rem;
         }
         .viewer-approve:hover { background: var(--accent-hover); }
         .viewer-approve:not([hidden]) { display: block; }
@@ -1374,8 +1388,10 @@
             <div id="viewer-header" class="viewer-header">Point Details</div>
             <div id="viewer-description" class="viewer-description"></div>
             <div id="viewer-content"></div>
-            <button type="button" id="viewer-approve" class="viewer-approve" hidden onclick="approveViewedSuggestion()">Добавить в оригинальные</button>
-            <button type="button" id="viewer-delete" class="viewer-delete" hidden onclick="deleteCurrentPoint()">Удалить</button>
+            <div class="viewer-actions">
+                <button type="button" id="viewer-approve" class="viewer-approve" hidden onclick="approveViewedSuggestion()">Добавить в оригинальные</button>
+                <button type="button" id="viewer-delete" class="viewer-delete" hidden onclick="deleteCurrentPoint()">Удалить</button>
+            </div>
         </div>
     </div>
 
@@ -3136,11 +3152,43 @@
             openEditForCurrentPoint();
         });
 
-        function deleteCurrentPoint() {
+        async function deleteCurrentPoint() {
             if (!isEditor || !currentViewedPointId) return;
+            const id = String(currentViewedPointId);
+            if (currentViewedPointIsSuggestion) {
+                if (!confirm('Удалить это предложение?')) return;
+                const button = document.getElementById('viewer-delete');
+                button.disabled = true;
+                const originalLabel = button.textContent;
+                button.textContent = 'Удаление…';
+                try {
+                    const response = await fetch(`/api/submissions/${encodeURIComponent(id)}`, {
+                        method: 'DELETE',
+                        headers: {
+                            'Content-Type': 'application/json; charset=utf-8',
+                            Authorization: `Bearer ${editorToken}`
+                        },
+                        body: JSON.stringify({ season: currentSeason, map: currentMap })
+                    });
+                    const data = await response.json();
+                    if (!response.ok) {
+                        if (response.status === 401) editorLogout();
+                        throw new Error(data.error || 'Не удалось удалить предложение');
+                    }
+
+                    suggestionsData = suggestionsData.filter((item) => String(item.id) !== id);
+                    renderSuggestions();
+                    closeViewer();
+                } catch (error) {
+                    console.error(error);
+                    alert(error.message || 'Ошибка при удалении предложения');
+                    button.disabled = false;
+                    button.textContent = originalLabel;
+                }
+                return;
+            }
             if (!confirm('Удалить эту точку?')) return;
 
-            const id = String(currentViewedPointId);
             pointsData = pointsData.filter(p => String(p.id) !== id);
             document.querySelector(`g.map-point[data-id="${id}"]`)?.remove();
             closeViewer();
@@ -3154,7 +3202,7 @@
         function updateViewerDeleteButton() {
             const btn = document.getElementById('viewer-delete');
             if (!btn) return;
-            btn.hidden = !isEditor || currentViewedPointIsSuggestion;
+            btn.hidden = !isEditor;
             viewerApproveButton.hidden = !isEditor || !currentViewedPointIsSuggestion;
         }
 
