@@ -2890,7 +2890,7 @@
                 viewerDescription.style.display = 'none';
             }
             const author = typeof pointData.author === 'string' ? pointData.author.trim() : '';
-            viewerAuthor.textContent = author ? `Отправитель: ${author}` : '';
+            viewerAuthor.textContent = author ? `Автор: ${author}` : '';
             viewerAuthor.style.display = author ? 'block' : 'none';
             viewerOmitAuthorInput.checked = false;
             viewerAuthorOmit.hidden = !isEditor || !isSuggestion || !author;
