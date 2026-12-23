@@ -200,8 +200,6 @@
             flex-direction: column;
             align-items: center;
         }
-        .season-selection h1,
-        .map-selection h1 { margin: 0; }
         .season-selection p {
             max-width: 680px;
             margin: 0 16px 18px;
@@ -314,17 +312,17 @@
 
         .map-card-icons {
             display: flex;
-            padding-top: 10px;
+            padding-top: 15px;
             flex-wrap: wrap;
             justify-content: center;
             align-items: center;
-            gap: 12px;
+            gap: 20px;
         }
 
         .map-card-icons img {
-            width: 22px;
-            height: 22px;
-            scale: 1.4;
+            width: 28px;
+            height: 28px;
+            scale: 2;
             object-fit: contain;
         }
 
@@ -355,24 +353,14 @@
             }
         }
         @media (min-width: 768px) {
-            #map-selector {
-                justify-content: center;
-                overflow: hidden;
-                padding: clamp(10px, 2vh, 24px) 20px;
-            }
             .season-selection {
                 justify-content: center;
                 gap: clamp(10px, 2vh, 20px);
                 max-height: 100%;
             }
-            .season-selection h1,
-            .map-selection h1 {
+            .season-selection h1 {
                 font-size: clamp(1.7rem, 5vh, 2.6rem);
                 line-height: 1.1;
-            }
-            #map-selector h1 {
-                font-size: clamp(1.7rem, 5vh, 2.6rem);
-                margin-bottom: 0;
             }
             .season-selection p {
                 margin: 0;
@@ -388,44 +376,6 @@
                 font-size: clamp(1rem, 2.5vh, 1.3rem);
             }
             .season-continue { margin: 0; }
-            .map-selection {
-                width: 100%;
-                max-width: 1500px;
-                height: 100%;
-                min-height: 0;
-                gap: clamp(6px, 1vh, 12px);
-            }
-            .season-back-button {
-                margin: 0 0 0 4px;
-                padding: 7px 12px;
-                min-height: 34px;
-            }
-            .map-grid {
-                flex: 1;
-                min-height: 0;
-                grid-template-columns: repeat(3, minmax(0, 1fr));
-                grid-template-rows: repeat(4, minmax(0, 1fr));
-                gap: clamp(6px, 1.2vh, 12px);
-                margin-top: 0;
-                padding: 0;
-            }
-            .map-card {
-                min-height: 0;
-                padding: clamp(8px, 1.3vh, 16px);
-                font-size: clamp(.9rem, 2.5vh, 1.4rem);
-                border-width: 2px;
-            }
-            .map-card-icons {
-                max-height: clamp(26px, 5vh, 48px);
-                overflow: hidden;
-                padding-top: clamp(4px, .7vh, 8px);
-                gap: clamp(6px, .8vw, 10px);
-            }
-            .map-card-icons img {
-                width: clamp(16px, 2.5vh, 22px);
-                height: clamp(16px, 2.5vh, 22px);
-                scale: 1.2;
-            }
         }
 
         .brand-block {
@@ -458,29 +408,32 @@
             }
             .brand-block h2 img { width: 40px; height: 40px; }
         }
-        @media (min-width: 768px) {
-            .brand-block {
-                flex-shrink: 0;
-                flex-direction: row;
-                gap: 14px;
-                margin-top: 0;
-            }
-            .brand-block h2 {
-                font-size: clamp(1rem, 3vh, 1.7rem);
-                letter-spacing: 1px;
-                margin: 0;
-                gap: 8px;
-            }
-            .brand-block h2 img { width: 30px; height: 30px; }
-            .social-links { gap: 8px; }
-            .social-links a { width: 30px; height: 30px; }
-            .social-links img { width: 32px; height: 32px; }
+        @media (min-width: 768px) and (max-height: 900px) {
+            #map-selector { justify-content: center; }
+            .map-selection { zoom: .82; }
         }
-        @media (min-width: 1200px) {
-            .map-grid {
-                grid-template-columns: repeat(4, minmax(0, 1fr));
-                grid-template-rows: repeat(3, minmax(0, 1fr));
+        @media (min-width: 768px) and (max-height: 800px) {
+            .map-selection { zoom: .72; }
+        }
+        @media (min-width: 768px) and (max-height: 650px) {
+            .map-selection { zoom: .58; }
+        }
+        @media (min-width: 768px) and (max-height: 520px) {
+            .map-selection { zoom: .48; }
+        }
+        @media (min-width: 768px) and (max-width: 899px) {
+            .map-selection { zoom: .62; }
+        }
+        @media (min-width: 768px) and (max-width: 899px) and (max-height: 650px) {
+            .map-selection {
+                zoom: .58;
+                width: 1100px;
+                max-width: none;
             }
+            .map-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        }
+        @media (min-width: 768px) and (max-width: 899px) and (max-height: 520px) {
+            .map-selection { zoom: .47; }
         }
 
         .social-links {
