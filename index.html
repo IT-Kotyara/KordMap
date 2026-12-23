@@ -200,6 +200,8 @@
             flex-direction: column;
             align-items: center;
         }
+        .season-selection h1,
+        .map-selection h1 { margin: 0; }
         .season-selection p {
             max-width: 680px;
             margin: 0 16px 18px;
@@ -312,17 +314,17 @@
 
         .map-card-icons {
             display: flex;
-            padding-top: 15px;
+            padding-top: 10px;
             flex-wrap: wrap;
             justify-content: center;
             align-items: center;
-            gap: 20px;
+            gap: 12px;
         }
 
         .map-card-icons img {
-            width: 28px;
-            height: 28px;
-            scale: 2;
+            width: 22px;
+            height: 22px;
+            scale: 1.4;
             object-fit: contain;
         }
 
@@ -350,6 +352,79 @@
                 font-size: clamp(1.1rem, 4vw, 1.35rem);
                 border-width: 3px;
                 border-radius: 6px;
+            }
+        }
+        @media (min-width: 768px) {
+            #map-selector {
+                justify-content: center;
+                overflow: hidden;
+                padding: clamp(10px, 2vh, 24px) 20px;
+            }
+            .season-selection {
+                justify-content: center;
+                gap: clamp(10px, 2vh, 20px);
+                max-height: 100%;
+            }
+            .season-selection h1,
+            .map-selection h1 {
+                font-size: clamp(1.7rem, 5vh, 2.6rem);
+                line-height: 1.1;
+            }
+            #map-selector h1 {
+                font-size: clamp(1.7rem, 5vh, 2.6rem);
+                margin-bottom: 0;
+            }
+            .season-selection p {
+                margin: 0;
+                font-size: clamp(.9rem, 2vh, 1.05rem);
+            }
+            .season-options {
+                width: min(100%, 800px);
+                gap: clamp(10px, 2vw, 18px);
+            }
+            .season-option {
+                min-height: clamp(64px, 12vh, 100px);
+                padding: clamp(12px, 2vh, 20px);
+                font-size: clamp(1rem, 2.5vh, 1.3rem);
+            }
+            .season-continue { margin: 0; }
+            .map-selection {
+                width: 100%;
+                max-width: 1500px;
+                height: 100%;
+                min-height: 0;
+                gap: clamp(6px, 1vh, 12px);
+            }
+            .season-back-button {
+                margin: 0 0 0 4px;
+                padding: 7px 12px;
+                min-height: 34px;
+            }
+            .map-grid {
+                flex: 1;
+                min-height: 0;
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+                grid-template-rows: repeat(4, minmax(0, 1fr));
+                gap: clamp(6px, 1.2vh, 12px);
+                margin-top: 0;
+                padding: 0;
+            }
+            .map-card {
+                min-height: 0;
+                padding: clamp(8px, 1.3vh, 16px);
+                font-size: clamp(.9rem, 2.5vh, 1.4rem);
+                border-width: 2px;
+            }
+            .map-card-icons {
+                max-height: clamp(26px, 5vh, 48px);
+                overflow: hidden;
+                padding-top: clamp(4px, .7vh, 8px);
+                gap: clamp(6px, .8vw, 10px);
+            }
+            .map-card-icons img {
+                width: clamp(16px, 2.5vh, 22px);
+                height: clamp(16px, 2.5vh, 22px);
+                scale: 1.2;
             }
         }
 
@@ -382,6 +457,30 @@
                 margin-top: 0;
             }
             .brand-block h2 img { width: 40px; height: 40px; }
+        }
+        @media (min-width: 768px) {
+            .brand-block {
+                flex-shrink: 0;
+                flex-direction: row;
+                gap: 14px;
+                margin-top: 0;
+            }
+            .brand-block h2 {
+                font-size: clamp(1rem, 3vh, 1.7rem);
+                letter-spacing: 1px;
+                margin: 0;
+                gap: 8px;
+            }
+            .brand-block h2 img { width: 30px; height: 30px; }
+            .social-links { gap: 8px; }
+            .social-links a { width: 30px; height: 30px; }
+            .social-links img { width: 32px; height: 32px; }
+        }
+        @media (min-width: 1200px) {
+            .map-grid {
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+                grid-template-rows: repeat(3, minmax(0, 1fr));
+            }
         }
 
         .social-links {
@@ -791,8 +890,8 @@
         .sidebar-footer a:hover { color: var(--accent-hover); text-decoration: underline; }
         .submit-point-button {
             display: block;
-            width: 100%;
-            margin-top: 16px;
+            width: min(100%, 260px);
+            margin: 5px auto 12px;
             padding: 10px;
             font-size: 0.75rem;
         }
@@ -841,6 +940,25 @@
             font-size: .82rem;
             line-height: 1.5;
         }
+        .viewer-author {
+            display: none;
+            margin: -6px 0 12px;
+            color: var(--text-muted);
+            font-size: .75rem;
+            font-style: italic;
+            line-height: 1.4;
+            overflow-wrap: anywhere;
+        }
+        .viewer-author-omit {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            color: var(--text-muted);
+            font-size: .72rem;
+            line-height: 1.3;
+        }
+        .viewer-author-omit[hidden] { display: none !important; }
+        .viewer-author-omit input { flex: 0 0 auto; }
         .submission-coordinates { color: var(--accent); }
         .submission-modal select {
             width: 100%;
@@ -1387,7 +1505,12 @@
             <button class="close-viewer" onclick="closeViewer()">×</button>
             <div id="viewer-header" class="viewer-header">Point Details</div>
             <div id="viewer-description" class="viewer-description"></div>
+            <div id="viewer-author" class="viewer-author"></div>
             <div id="viewer-content"></div>
+            <label id="viewer-author-omit" class="viewer-author-omit" hidden>
+                <input type="checkbox" id="viewer-omit-author">
+                Опубликовать без никнейма
+            </label>
             <div class="viewer-actions">
                 <button type="button" id="viewer-approve" class="viewer-approve" hidden onclick="approveViewedSuggestion()">Добавить</button>
                 <button type="button" id="viewer-delete" class="viewer-delete" hidden onclick="deleteCurrentPoint()">Удалить</button>
@@ -1404,7 +1527,7 @@
             <h3>Предложить точку</h3>
             <div class="submission-instructions">
                 1. Выберите место правым кликом по карте или кнопкой «Предложить точку» в меню слева.<br>
-                2. Укажите тип документа и, если нужно, добавьте описание или изображение.<br>
+                2. Укажите тип документа, добавьте изображение и опишите место его спавна.<br>
                 3. Отправьте предложение редакторам на проверку. Оно не появится на карте до одобрения.
             </div>
             <p class="submission-coordinates" id="submission-coordinates">Место не выбрано</p>
@@ -1414,9 +1537,11 @@
                 <div class="select-items" id="submission-icon-items"></div>
             </div>
             <input type="hidden" id="submission-icon" required>
+            <label for="submission-nickname">Никнейм (необязательно):</label>
+            <input id="submission-nickname" type="text" maxlength="80" placeholder="Как к вам обращаться?">
             <label for="submission-details">Описание (необязательно):</label>
             <textarea id="submission-details" maxlength="10000" placeholder="Что следует знать об этой точке?"></textarea>
-            <label for="submission-image">Изображение (необязательно):</label>
+            <label for="submission-image">Изображение:</label>
             <input id="submission-image" type="file" accept="image/*">
             <div class="modal-actions">
                 <button class="btn-cancel" type="button" onclick="closeSubmissionModal()">Отмена</button>
@@ -1537,6 +1662,9 @@
         const viewer = document.getElementById('point-viewer');
         const viewerHeader = document.getElementById('viewer-header');
         const viewerDescription = document.getElementById('viewer-description');
+        const viewerAuthor = document.getElementById('viewer-author');
+        const viewerAuthorOmit = document.getElementById('viewer-author-omit');
+        const viewerOmitAuthorInput = document.getElementById('viewer-omit-author');
         const viewerContent = document.getElementById('viewer-content');
         const lightbox = document.getElementById('lightbox');
         const lightboxImg = document.getElementById('lightbox-img');
@@ -2203,7 +2331,11 @@
                         'Content-Type': 'application/json; charset=utf-8',
                         Authorization: `Bearer ${editorToken}`
                     },
-                    body: JSON.stringify({ season: currentSeason, map: currentMap })
+                    body: JSON.stringify({
+                        season: currentSeason,
+                        map: currentMap,
+                        omitAuthor: viewerOmitAuthorInput.checked
+                    })
                 });
                 const data = await response.json();
                 if (!response.ok) {
@@ -2395,6 +2527,7 @@
                 y: coords.y
             };
             buildSubmissionIconDropdown();
+            document.getElementById('submission-nickname').value = '';
             document.getElementById('submission-details').value = '';
             document.getElementById('submission-image').value = '';
             document.getElementById('submission-coordinates').textContent =
@@ -2483,6 +2616,7 @@
                         point: {
                             ...submissionCoords,
                             iconType,
+                            author: document.getElementById('submission-nickname').value.trim(),
                             details: document.getElementById('submission-details').value.trim(),
                             image
                         }
@@ -2794,6 +2928,11 @@
             } else {
                 viewerDescription.style.display = 'none';
             }
+            const author = typeof pointData.author === 'string' ? pointData.author.trim() : '';
+            viewerAuthor.textContent = author ? `Отправитель: ${author}` : '';
+            viewerAuthor.style.display = author ? 'block' : 'none';
+            viewerOmitAuthorInput.checked = false;
+            viewerAuthorOmit.hidden = !isEditor || !isSuggestion || !author;
 
             if (pointData.image) {
                 viewerContent.innerHTML = `<img src="${pointData.image}" onclick="openLightbox('${pointData.image}')" alt="Reference">`;

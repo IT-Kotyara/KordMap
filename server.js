@@ -193,9 +193,10 @@ app.post('/api/submissions/:id/approve', (req, res) => {
     return res.status(401).json({ error: 'Unauthorized' });
   }
 
-  const { season, map } = req.body || {};
+  const { season, map, omitAuthor = false } = req.body || {};
   const seasonDirectory = getSeasonDirectory(season);
   if (!seasonDirectory || !fs.existsSync(seasonDirectory) || !isValidMap(map)
+      || typeof omitAuthor !== 'boolean'
       || !/^[\w-]{1,80}$/.test(req.params.id)) {
     return res.status(400).json({ error: 'Invalid map, season, or submission ID' });
   }
@@ -240,7 +241,18 @@ app.post('/api/submissions/:id/approve', (req, res) => {
       details: submission.details || '',
       image: submission.image || null
     };
-    if (!existingPoint) pointsData.points.push(point);
+    if (!omitAuthor && typeof submission.author === 'string' && submission.author.trim()) {
+      point.author = submission.author.trim();
+    }
+    if (existingPoint) {
+      if (omitAuthor) {
+        delete existingPoint.author;
+      } else if (point.author) {
+        existingPoint.author = point.author;
+      }
+    } else {
+      pointsData.points.push(point);
+    }
 
     const writeJsonAtomically = (filePath, value) => {
       const tempPath = `${filePath}.${process.pid}.${crypto.randomUUID()}.tmp`;
@@ -271,6 +283,8 @@ app.post('/api/submissions', (req, res) => {
       || typeof point.floor !== 'string' || !/^floor-\d+$/.test(point.floor)
       || typeof point.iconType !== 'string' || !point.iconType.trim()
       || typeof point.details !== 'string' || point.details.length > 10000
+      || (point.author !== undefined
+        && (typeof point.author !== 'string' || point.author.length > 80))
       || (point.image !== null && point.image !== undefined
         && (typeof point.image !== 'string' || point.image.length > 18 * 1024 * 1024))) {
     return res.status(400).json({ error: 'Invalid submission' });
@@ -283,6 +297,11 @@ app.post('/api/submissions', (req, res) => {
     id: crypto.randomUUID(),
     submittedAt: new Date().toISOString()
   };
+  if (typeof point.author === 'string' && point.author.trim()) {
+    submission.author = point.author.trim();
+  } else {
+    delete submission.author;
+  }
   try {
     fs.mkdirSync(submissionDirectory, { recursive: true });
     const submissions = fs.existsSync(filePath)
