@@ -921,6 +921,14 @@
             background: var(--bg-card);
             color: var(--text-main);
         }
+        .submission-modal .modal-content > label {
+            display: block;
+        }
+        .submission-modal input[type="text"] {
+            display: block;
+            width: 100%;
+            margin: 0 0 14px;
+        }
         .season-selection[hidden],
         .map-selection[hidden] { display: none !important; }
         .controls[hidden] { display: none !important; }
@@ -1491,9 +1499,9 @@
             </div>
             <input type="hidden" id="submission-icon" required>
             <label for="submission-nickname">Никнейм (необязательно):</label>
-            <input id="submission-nickname" type="text" maxlength="80" placeholder="Как к вам обращаться?">
-            <label for="submission-details">Описание (необязательно):</label>
-            <textarea id="submission-details" maxlength="10000" placeholder="Что следует знать об этой точке?"></textarea>
+            <input id="submission-nickname" type="text" maxlength="80" placeholder="Ваш никнейм">
+            <label for="submission-details">Описание:</label>
+            <textarea id="submission-details" maxlength="10000" placeholder="Описание точки"></textarea>
             <label for="submission-image">Изображение:</label>
             <input id="submission-image" type="file" accept="image/*">
             <div class="modal-actions">
