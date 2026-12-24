@@ -69,15 +69,12 @@
             -webkit-tap-highlight-color: transparent;
         }
 
-        .editor-login {
-            padding: 12px 15px;
-            border-bottom: 1px solid var(--border);
+        .editor-login-panel {
             display: flex;
             flex-direction: column;
             gap: 8px;
-            flex-shrink: 0;
         }
-        .editor-login input {
+        .editor-login-panel input {
             width: 100%;
             padding: 10px 12px;
             background: var(--bg-card);
@@ -86,7 +83,7 @@
             color: var(--text-main);
             font-size: 0.9rem;
         }
-        .editor-login input:focus {
+        .editor-login-panel input:focus {
             outline: none;
             border-color: var(--accent);
         }
@@ -125,6 +122,21 @@
         }
         .editor-status.on {
             color: var(--accent);
+        }
+        .editor-login-overlay { z-index: 300; }
+        .editor-login-overlay .modal-content {
+            min-width: min(320px, 100%);
+            max-width: 360px;
+        }
+        .editor-login-overlay .modal-actions { justify-content: center; }
+        .editor-login-hint {
+            margin: 0 0 12px;
+            color: var(--text-muted);
+            font-size: .78rem;
+            line-height: 1.4;
+        }
+        @media (max-width: 767px) {
+            .editor-login-overlay { display: none !important; }
         }
         #lightbox-edit {
             position: absolute;
@@ -1388,18 +1400,6 @@
             <div class="sidebar-header" id="current-map-title">Карта</div>
             <button class="change-map-btn" onclick="changeMap()">Выбрать карту</button>
             <div class="sidebar-scroll">
-                <div class="editor-login" id="editor-login">
-                <div class="editor-status" id="editor-status">Редактор: выключен</div>
-                <div id="editor-login-form">
-                    <input type="password" id="editor-password" placeholder="Пароль редактора" autocomplete="current-password">
-                    <div class="editor-login-actions">
-                        <button type="button" class="primary" onclick="editorLogin()">Войти</button>
-                    </div>
-                </div>
-                <div class="editor-login-actions" id="editor-logout-row" style="display:none;">
-                    <button type="button" onclick="editorLogout()">Выйти</button>
-                </div>
-            </div>
             <div class="controls" id="editor-controls" hidden>
                 <div class="mode-row">
                     <button class="mode-btn active" data-mode="VIEW" id="mode-view" onclick="setMode('VIEW')">Просмотр</button>
@@ -1507,6 +1507,27 @@
             <div class="modal-actions">
                 <button class="btn-cancel" type="button" onclick="closeSubmissionModal()">Отмена</button>
                 <button class="btn-save" type="button" onclick="sendSubmission()">Отправить</button>
+            </div>
+        </div>
+    </div>
+    <div id="editor-login-overlay" class="modal-overlay editor-login-overlay" role="dialog" aria-modal="true" aria-labelledby="editor-login-title">
+        <div class="modal-content">
+            <h3 id="editor-login-title">Режим редактора</h3>
+            <p class="editor-login-hint">Вход в редактор доступен на компьютере сочетанием Shift + Backspace.</p>
+            <div class="editor-login-panel">
+                <div class="editor-status" id="editor-status">Редактор: выключен</div>
+                <div id="editor-login-form">
+                    <input type="password" id="editor-password" placeholder="Пароль редактора" autocomplete="current-password">
+                    <div class="editor-login-actions">
+                        <button type="button" class="primary" onclick="editorLogin()">Войти</button>
+                    </div>
+                </div>
+                <div class="editor-login-actions" id="editor-logout-row" style="display:none;">
+                    <button type="button" onclick="editorLogout()">Выйти</button>
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button class="btn-cancel" type="button" onclick="closeEditorLoginOverlay()">Закрыть</button>
             </div>
         </div>
     </div>
@@ -1632,6 +1653,7 @@
         const lightboxClose = document.getElementById('lightbox-close');
         const createModal = document.getElementById('create-modal');
         const submissionModal = document.getElementById('submission-modal');
+        const editorLoginOverlay = document.getElementById('editor-login-overlay');
         const contextMenu = document.getElementById('map-context-menu');
         const submissionHint = document.getElementById('submission-hint');
         const submissionIconSelect = document.getElementById('submission-icon-select');
@@ -3074,9 +3096,18 @@
         initDisplayOptions();
 
         document.addEventListener('keydown', (e) => {
+            if (e.shiftKey && e.key === 'Backspace' && window.matchMedia('(min-width: 768px)').matches) {
+                e.preventDefault();
+                editorLoginOverlay.classList.toggle('active');
+                if (editorLoginOverlay.classList.contains('active') && !isEditor) {
+                    document.getElementById('editor-password').focus();
+                }
+                return;
+            }
             if (e.key === 'Escape') {
                 closeViewer();
                 lightbox.classList.remove('active');
+                closeEditorLoginOverlay();
                 if (createModal.classList.contains('active')) cancelCreate();
                 if (submissionModal.classList.contains('active')) closeSubmissionModal();
                 submissionPlacementMode = false;
@@ -3125,6 +3156,11 @@
             }
         }
 
+        function closeEditorLoginOverlay() {
+            editorLoginOverlay.classList.remove('active');
+            document.getElementById('editor-password').value = '';
+        }
+
         async function editorLogin() {
             const inputId = 'editor-password';
             const input = document.getElementById(inputId);
@@ -3148,6 +3184,7 @@
                     isEditor = true;
                     input.value = '';
                     applyEditorUI();
+                    closeEditorLoginOverlay();
                 }
                 return true;
             } catch (e) {
@@ -3162,6 +3199,7 @@
             editorToken = '';
             sessionStorage.removeItem(editorTokenKey);
             applyEditorUI();
+            closeEditorLoginOverlay();
             closeViewer();
             closeLightbox();
             cancelEdit();
@@ -3169,6 +3207,9 @@
 
         document.getElementById('editor-password').addEventListener('keydown', (e) => {
             if (e.key === 'Enter') editorLogin();
+        });
+        editorLoginOverlay.addEventListener('click', (event) => {
+            if (event.target === editorLoginOverlay) closeEditorLoginOverlay();
         });
         applyEditorUI();
         loadSeasons();
