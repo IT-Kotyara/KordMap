@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" data-season="untar">
 <head>
     <meta charset="UTF-8">
     <link rel="icon" href="favicon.ico" type="image/x-icon">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>Карта документов Kord Breach</title>
-    <link rel="preload" as="image" href="kord_mtdv.webp" fetchpriority="high">
+    <link rel="preload" as="image" href="untar_control_bg.jpg" fetchpriority="high">
     <style>
         @font-face {
             font-family: Bender;
@@ -171,7 +171,7 @@
             position: fixed;
             inset: 0;
             background: var(--bg-panel);
-            background-image: url('kord_mtdv.webp');
+            background-image: url('untar_control_bg.jpg');
             background-size: cover;
             background-position: center;
             background-repeat: no-repeat;
@@ -1345,7 +1345,7 @@
 </head>
 <body>
 
-    <div id="map-selector">
+    <div id="map-selector" data-background-path="untar_control_bg.jpg">
         <div class="season-background-transition" id="season-background-transition" aria-hidden="true"></div>
         <section class="season-selection" id="season-selection">
             <h1>Выберите сезон</h1>
@@ -1688,7 +1688,7 @@
         function applySeasonBackground() {
             const backgroundPath = seasonBackgroundPath(currentSeason);
             const nextBackground = `url('${backgroundPath}')`;
-            if (mapSelector.style.backgroundImage === nextBackground) return;
+            if (mapSelector.dataset.backgroundPath === backgroundPath) return;
 
             const transitionId = ++seasonBackgroundTransitionId;
             seasonBackgroundTransition.style.backgroundImage =
@@ -1702,6 +1702,7 @@
                     || event.propertyName !== 'opacity'
                     || !seasonBackgroundTransition.classList.contains('visible')) return;
                 mapSelector.style.backgroundImage = nextBackground;
+                mapSelector.dataset.backgroundPath = backgroundPath;
                 seasonBackgroundTransition.classList.remove('visible');
                 seasonBackgroundTransition.style.backgroundImage = 'none';
             }, { once: true });
