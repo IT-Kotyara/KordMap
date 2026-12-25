@@ -1594,7 +1594,7 @@
 
         // App State
         let currentMap = '';
-        let currentSeason = 'Kord Breach';
+        let currentSeason = 'UNTAR';
         let seasonBackgroundTransitionId = 0;
         let submissionCoords = null;
         let submissionPlacementMode = false;
@@ -1752,7 +1752,7 @@
                 applySeasonBackground();
             } catch (error) {
                 console.error(error);
-                if (!['Kord Breach', 'UNTAR', 'UNTAR Control'].includes(currentSeason)) currentSeason = 'Kord Breach';
+                if (!['Kord Breach', 'UNTAR', 'UNTAR Control'].includes(currentSeason)) currentSeason = 'UNTAR';
                 renderSeasonOptions(['Kord Breach', 'UNTAR']);
                 applySeasonBackground();
                 const message = document.getElementById('season-error');

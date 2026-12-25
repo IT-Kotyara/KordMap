@@ -53,7 +53,7 @@ app.get('/api/seasons', (_req, res) => {
       .filter((entry) => entry.isDirectory())
       .map((entry) => entry.name)
       .sort((a, b) => a.localeCompare(b));
-    return res.json({ seasons, defaultSeason: 'Kord Breach' });
+    return res.json({ seasons, defaultSeason: 'UNTAR' });
   } catch (e) {
     console.error(e);
     return res.status(500).json({ error: 'Could not load seasons' });
