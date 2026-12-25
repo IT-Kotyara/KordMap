@@ -7,7 +7,7 @@ Edited and maintained by Metadvij community.
 
 ## Seasons and point submissions
 
-The site opens on the season selector with **Kord Breach** selected by default. **UNTAR** is displayed as **UNTAR Control**, with its own season-selection background and UN peacekeeping-inspired blue styling applied after entering the map selector. On desktop, the season and map selectors adapt their sizing and grid to keep their controls visible within the viewport. Open the editor login on desktop with **Shift + Backspace**; editor login is not shown on mobile.
+The site opens on the season selector with **UNTAR Control** selected by default. It uses its own season-selection background and UN peacekeeping-inspired blue styling after entering the map selector. On desktop, the season and map selectors adapt their sizing and grid to keep their controls visible within the viewport. Open the editor login on desktop with **Shift + Backspace**; editor login is not shown on mobile.
 
 Visitors can right-click a map location and choose **Предложить точку здесь**, or use the centered submission button at the top of the left menu footer and then select a map location. Submissions can include an optional nickname and are stored for editor review; they are not added to the live map automatically.
 
