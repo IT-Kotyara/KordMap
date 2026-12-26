@@ -1109,6 +1109,16 @@
             font-size: 0.85rem;
         }
         .modal-content textarea:focus { outline: none; border-color: var(--accent); }
+        .modal-content select {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 10px;
+            margin: 0 0 15px;
+            border: 1px solid var(--border);
+            border-radius: 2px;
+            background: var(--bg-card);
+            color: var(--text-main);
+        }
         .modal-content input[type="file"] {
             margin: 15px 0;
             display: block;
@@ -1581,6 +1591,8 @@
                 <div class="select-items" id="edit-select-items"></div>
             </div>
             <input type="hidden" id="edit-selected-icon-value">
+            <p>Этаж:</p>
+            <select id="edit-point-floor"></select>
             <p>Описание:</p>
             <textarea id="edit-point-details-input" placeholder="Детали..."></textarea>
             <p>Новое изображение (необязательно):</p>
@@ -3142,6 +3154,7 @@
         const editSelectItems = document.getElementById('edit-select-items');
         const editSelectSelected = document.getElementById('edit-select-selected');
         const editHiddenIconValue = document.getElementById('edit-selected-icon-value');
+        const editFloorSelect = document.getElementById('edit-point-floor');
         const lightboxEdit = document.getElementById('lightbox-edit');
         let editingPointId = null;
         let editingSubmission = false;
@@ -3261,6 +3274,25 @@
             editSelectSelected.innerHTML = `<img src="icons/${iconName}.webp" alt="${iconName}" onerror="this.style.display='none'"> <span>${iconName}</span>`;
         }
 
+        function buildEditFloorOptions(selectedFloor) {
+            const availableFloors = Array.from(floorMenu.querySelectorAll('.floor-btn'))
+                .map((button) => ({ id: button.dataset.target, label: button.textContent }));
+            if (!availableFloors.some((floor) => floor.id === selectedFloor) && selectedFloor) {
+                availableFloors.push({
+                    id: selectedFloor,
+                    label: selectedFloor.replace('-', ' ').toUpperCase()
+                });
+            }
+
+            editFloorSelect.replaceChildren(...availableFloors.map(({ id, label }) => {
+                const option = document.createElement('option');
+                option.value = id;
+                option.textContent = label;
+                return option;
+            }));
+            if (selectedFloor) editFloorSelect.value = selectedFloor;
+        }
+
         editIconSelect.addEventListener('click', (e) => {
             editSelectItems.classList.toggle('active');
             e.stopPropagation();
@@ -3275,6 +3307,7 @@
                 editingPointId = submission.id;
                 editingSubmission = true;
                 buildEditIconDropdown(submission.iconType);
+                buildEditFloorOptions(submission.floor);
                 document.getElementById('edit-point-details-input').value = submission.details || '';
                 document.getElementById('edit-point-image-input').value = '';
                 closeLightbox();
@@ -3288,6 +3321,7 @@
             editingPointId = pt.id;
             editingSubmission = false;
             buildEditIconDropdown(pt.iconType);
+            buildEditFloorOptions(pt.floor);
             document.getElementById('edit-point-details-input').value = pt.details || '';
             document.getElementById('edit-point-image-input').value = '';
             closeLightbox();
@@ -3314,6 +3348,7 @@
                 const updatedFields = {
                     season: currentSeason,
                     map: currentMap,
+                    floor: editFloorSelect.value || submission.floor,
                     iconType: editHiddenIconValue.value,
                     details: document.getElementById('edit-point-details-input').value.trim()
                 };
@@ -3356,6 +3391,7 @@
             const detailsInput = document.getElementById('edit-point-details-input');
 
             pt.iconType = editHiddenIconValue.value;
+            pt.floor = editFloorSelect.value || pt.floor;
             pt.details = detailsInput.value.trim();
 
             if (fileInput.files.length > 0) {

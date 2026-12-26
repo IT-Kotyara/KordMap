@@ -155,10 +155,11 @@ app.put('/api/submissions/:id', (req, res) => {
     return res.status(401).json({ error: 'Unauthorized' });
   }
 
-  const { season, map, iconType, details, image } = req.body || {};
+  const { season, map, floor, iconType, details, image } = req.body || {};
   const seasonDirectory = getSeasonDirectory(season);
   if (!seasonDirectory || !fs.existsSync(seasonDirectory) || !isValidMap(map)
       || !/^[\w-]{1,80}$/.test(req.params.id)
+      || typeof floor !== 'string' || !/^floor-\d+$/.test(floor)
       || typeof iconType !== 'string' || !iconType.trim()
       || typeof details !== 'string' || details.length > 10000
       || (image !== undefined && image !== null
@@ -181,6 +182,7 @@ app.put('/api/submissions/:id', (req, res) => {
       return res.status(404).json({ error: 'Submission not found' });
     }
 
+    submission.floor = floor;
     submission.iconType = iconType.trim();
     submission.details = details;
     if (image !== undefined) submission.image = image;
