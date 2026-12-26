@@ -150,6 +150,51 @@ app.get('/api/submissions', (req, res) => {
   }
 });
 
+app.put('/api/submissions/:id', (req, res) => {
+  if (!isEditor(req)) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+
+  const { season, map, iconType, details, image } = req.body || {};
+  const seasonDirectory = getSeasonDirectory(season);
+  if (!seasonDirectory || !fs.existsSync(seasonDirectory) || !isValidMap(map)
+      || !/^[\w-]{1,80}$/.test(req.params.id)
+      || typeof iconType !== 'string' || !iconType.trim()
+      || typeof details !== 'string' || details.length > 10000
+      || (image !== undefined && image !== null
+        && (typeof image !== 'string' || image.length > 18 * 1024 * 1024))) {
+    return res.status(400).json({ error: 'Invalid submission' });
+  }
+
+  const submissionsPath = path.join(SUBMISSIONS_DIR, season, `${map}-submissions.json`);
+  try {
+    if (!fs.existsSync(submissionsPath)) {
+      return res.status(404).json({ error: 'Submission not found' });
+    }
+
+    const submissions = JSON.parse(fs.readFileSync(submissionsPath, 'utf8'));
+    if (!Array.isArray(submissions)) {
+      return res.status(500).json({ error: 'Submission store is invalid' });
+    }
+    const submission = submissions.find((item) => String(item.id) === req.params.id);
+    if (!submission) {
+      return res.status(404).json({ error: 'Submission not found' });
+    }
+
+    submission.iconType = iconType.trim();
+    submission.details = details;
+    if (image !== undefined) submission.image = image;
+
+    const tempPath = `${submissionsPath}.${process.pid}.${crypto.randomUUID()}.tmp`;
+    fs.writeFileSync(tempPath, JSON.stringify(submissions, null, 2), 'utf8');
+    fs.renameSync(tempPath, submissionsPath);
+    return res.json({ ok: true, submission });
+  } catch (e) {
+    console.error(e);
+    return res.status(500).json({ error: 'Could not update submission' });
+  }
+});
+
 app.delete('/api/submissions/:id', (req, res) => {
   if (!isEditor(req)) {
     return res.status(401).json({ error: 'Unauthorized' });
