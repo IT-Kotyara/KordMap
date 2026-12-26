@@ -43,6 +43,10 @@ function isValidMap(map) {
   return typeof map === 'string' && /^[a-zA-Zа-яА-ЯёЁ0-9_-]+$/u.test(map);
 }
 
+function isValidFloor(floor) {
+  return typeof floor === 'string' && /^floor--?\d+$/.test(floor);
+}
+
 app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, 'index.html'));
 });
@@ -159,7 +163,7 @@ app.put('/api/submissions/:id', (req, res) => {
   const seasonDirectory = getSeasonDirectory(season);
   if (!seasonDirectory || !fs.existsSync(seasonDirectory) || !isValidMap(map)
       || !/^[\w-]{1,80}$/.test(req.params.id)
-      || typeof floor !== 'string' || !/^floor-\d+$/.test(floor)
+      || !isValidFloor(floor)
       || typeof iconType !== 'string' || !iconType.trim()
       || typeof details !== 'string' || details.length > 10000
       || (image !== undefined && image !== null
@@ -327,7 +331,7 @@ app.post('/api/submissions', (req, res) => {
   if (!seasonDirectory || !fs.existsSync(seasonDirectory) || !isValidMap(map)
       || !point || typeof point !== 'object'
       || !Number.isFinite(point.x) || !Number.isFinite(point.y)
-      || typeof point.floor !== 'string' || !/^floor-\d+$/.test(point.floor)
+      || !isValidFloor(point.floor)
       || typeof point.iconType !== 'string' || !point.iconType.trim()
       || typeof point.details !== 'string' || point.details.length > 10000
       || (point.author !== undefined
