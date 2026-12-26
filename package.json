@@ -19,10 +19,6 @@
   },
   "homepage": "https://github.com/IT-Kotyara/KordMap#readme",
   "dependencies": {
-    "@vercel/analytics": "^2.0.1",
     "express": "^5.2.1"
-  },
-  "devDependencies": {
-    "serve": "^14.2.6"
   }
 }

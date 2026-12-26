@@ -3324,6 +3324,7 @@
                 } catch (error) {
                     console.error(error);
                     alert(error.message || 'Ошибка при удалении предложения');
+                } finally {
                     button.disabled = false;
                     button.textContent = originalLabel;
                 }
@@ -3361,17 +3362,5 @@
 
     </script>
 
-    <script>
-        const loadAnalytics = () => {
-            import('https://cdn.jsdelivr.net/npm/@vercel/analytics@2.0.1/+esm')
-                .then(({ inject }) => inject())
-                .catch((error) => console.warn('Analytics could not be loaded', error));
-        };
-        if ('requestIdleCallback' in window) {
-            requestIdleCallback(loadAnalytics, { timeout: 10000 });
-        } else {
-            window.addEventListener('load', () => setTimeout(loadAnalytics, 3000), { once: true });
-        }
-    </script>
 </body>
 </html>
