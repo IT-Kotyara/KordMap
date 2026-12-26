@@ -732,7 +732,8 @@
             margin-top: 10px;
         }
         .viewer-actions .viewer-approve,
-        .viewer-actions .viewer-delete {
+        .viewer-actions .viewer-delete,
+        .viewer-actions .viewer-edit {
             flex: 1;
             min-width: 0;
             width: auto;
@@ -743,6 +744,22 @@
         }
         .viewer-approve:hover { background: var(--accent-hover); }
         .viewer-approve:not([hidden]) { display: block; }
+        .viewer-edit {
+            display: none;
+            border: 1px solid var(--border);
+            border-radius: 2px;
+            background: var(--bg-card);
+            color: var(--text-main);
+            padding: 10px 12px;
+            font-size: .8rem;
+            font-weight: bold;
+            min-height: 44px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            cursor: pointer;
+        }
+        .viewer-edit:hover { background: var(--bg-hover); }
+        .viewer-edit:not([hidden]) { display: block; }
         .suggested-point { cursor: pointer; }
         .suggested-point .point-glow {
             display: block;
@@ -1473,6 +1490,7 @@
                 Опубликовать без никнейма
             </label>
             <div class="viewer-actions">
+                <button type="button" id="viewer-edit" class="viewer-edit" hidden onclick="openEditForCurrentPoint()">Редактировать</button>
                 <button type="button" id="viewer-approve" class="viewer-approve" hidden onclick="approveViewedSuggestion()">Добавить</button>
                 <button type="button" id="viewer-delete" class="viewer-delete" hidden onclick="deleteCurrentPoint()">Удалить</button>
             </div>
@@ -1663,6 +1681,7 @@
         const suggestionView = document.getElementById('suggestion-view');
         const suggestionViewToggle = document.getElementById('suggestion-view-toggle');
         const suggestionCount = document.getElementById('suggestion-count');
+        const viewerEditButton = document.getElementById('viewer-edit');
         const viewerApproveButton = document.getElementById('viewer-approve');
         const showOriginalPointsInput = document.getElementById('show-original-points');
         const showSuggestedPointsInput = document.getElementById('show-suggested-points');
@@ -3125,6 +3144,7 @@
         const editHiddenIconValue = document.getElementById('edit-selected-icon-value');
         const lightboxEdit = document.getElementById('lightbox-edit');
         let editingPointId = null;
+        let editingSubmission = false;
 
         function applyEditorUI() {
             const form = document.getElementById('editor-login-form');
@@ -3248,10 +3268,25 @@
 
         function openEditForCurrentPoint() {
             if (!isEditor || !currentViewedPointId) return;
+            if (currentViewedPointIsSuggestion) {
+                const submission = suggestionsData.find((item) => String(item.id) === String(currentViewedPointId));
+                if (!submission) return;
+
+                editingPointId = submission.id;
+                editingSubmission = true;
+                buildEditIconDropdown(submission.iconType);
+                document.getElementById('edit-point-details-input').value = submission.details || '';
+                document.getElementById('edit-point-image-input').value = '';
+                closeLightbox();
+                editModal.classList.add('active');
+                return;
+            }
+
             const pt = pointsData.find(p => p.id === currentViewedPointId);
             if (!pt) return;
 
             editingPointId = pt.id;
+            editingSubmission = false;
             buildEditIconDropdown(pt.iconType);
             document.getElementById('edit-point-details-input').value = pt.details || '';
             document.getElementById('edit-point-image-input').value = '';
@@ -3262,10 +3297,58 @@
         function cancelEdit() {
             editModal.classList.remove('active');
             editingPointId = null;
+            editingSubmission = false;
         }
 
         async function saveEditedPoint() {
             if (!editingPointId) return;
+            if (editingSubmission) {
+                const submission = suggestionsData.find((item) => String(item.id) === String(editingPointId));
+                if (!submission) return;
+
+                const fileInput = document.getElementById('edit-point-image-input');
+                const viewerPosition = {
+                    x: Number.parseFloat(viewer.style.left) || window.innerWidth / 2,
+                    y: Number.parseFloat(viewer.style.top) || window.innerHeight / 3
+                };
+                const updatedFields = {
+                    season: currentSeason,
+                    map: currentMap,
+                    iconType: editHiddenIconValue.value,
+                    details: document.getElementById('edit-point-details-input').value.trim()
+                };
+
+                try {
+                    if (fileInput.files.length > 0) {
+                        updatedFields.image = await convertToBase64(fileInput.files[0]);
+                    }
+                    const response = await fetch(`/api/submissions/${encodeURIComponent(editingPointId)}`, {
+                        method: 'PUT',
+                        headers: {
+                            'Content-Type': 'application/json; charset=utf-8',
+                            Authorization: `Bearer ${editorToken}`
+                        },
+                        body: JSON.stringify(updatedFields)
+                    });
+                    const data = await response.json();
+                    if (!response.ok) {
+                        if (response.status === 401) editorLogout();
+                        throw new Error(data.error || 'Не удалось сохранить предложение');
+                    }
+
+                    suggestionsData = suggestionsData.map((item) =>
+                        String(item.id) === String(data.submission.id) ? data.submission : item
+                    );
+                    renderSuggestions();
+                    cancelEdit();
+                    showViewer(data.submission, viewerPosition.x, viewerPosition.y, true);
+                } catch (error) {
+                    console.error(error);
+                    alert(error.message || 'Ошибка при сохранении предложения');
+                }
+                return;
+            }
+
             const pt = pointsData.find(p => p.id === editingPointId);
             if (!pt) return;
 
@@ -3346,6 +3429,7 @@
             const btn = document.getElementById('viewer-delete');
             if (!btn) return;
             btn.hidden = !isEditor;
+            viewerEditButton.hidden = !isEditor || !currentViewedPointIsSuggestion;
             viewerApproveButton.hidden = !isEditor || !currentViewedPointIsSuggestion;
         }
 
