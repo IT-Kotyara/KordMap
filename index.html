@@ -2699,17 +2699,26 @@
                 if (e.pointerType === 'mouse' && e.button !== 0) return;
 
                 const pointEl = e.target.closest?.('.map-point');
-                if (pointEl?.classList.contains('suggested-point') && !submissionPlacementMode) return;
-
                 if (pointEl && mode === 'MOVE' && isEditor) {
                     const id = pointEl.getAttribute('data-id');
-                    const data = pointsData.find(p => p.id === id);
+                    const isSuggestion = pointEl.classList.contains('suggested-point');
+                    const data = isSuggestion
+                        ? suggestionsData.find((point) => String(point.id) === id)
+                        : pointsData.find((point) => String(point.id) === id);
                     if (!data) return;
                     e.stopPropagation();
-                    draggedPoint = { group: pointEl, data };
+                    draggedPoint = {
+                        group: pointEl,
+                        data,
+                        isSuggestion,
+                        originalX: data.x,
+                        originalY: data.y
+                    };
                     pointEl.setPointerCapture?.(e.pointerId);
                     return;
                 }
+
+                if (pointEl?.classList.contains('suggested-point') && !submissionPlacementMode) return;
 
                 if (pointEl && mode === 'VIEW') return;
 
@@ -2773,7 +2782,7 @@
             }
 
             function onPointerUp(e) {
-                const didMovePoint = !!draggedPoint;
+                const movedPoint = draggedPoint;
                 if (draggedPoint) draggedPoint = null;
                 activePointers.delete(e.pointerId);
                 if (activePointers.size < 2) lastTouchDist = 0;
@@ -2786,7 +2795,47 @@
                     hasMoved = false;
                     startPan = { x: remaining.x, y: remaining.y };
                 }
-                if (didMovePoint && isEditor) persistPoints();
+                if (movedPoint && isEditor) {
+                    if (movedPoint.isSuggestion) {
+                        persistMovedSuggestion(movedPoint);
+                    } else {
+                        persistPoints();
+                    }
+                }
+            }
+
+            async function persistMovedSuggestion(movedPoint) {
+                const { data: suggestion } = movedPoint;
+                try {
+                    const response = await fetch(`/api/submissions/${encodeURIComponent(suggestion.id)}`, {
+                        method: 'PUT',
+                        headers: {
+                            'Content-Type': 'application/json; charset=utf-8',
+                            Authorization: `Bearer ${editorToken}`
+                        },
+                        body: JSON.stringify({
+                            season: currentSeason,
+                            map: currentMap,
+                            floor: suggestion.floor,
+                            x: suggestion.x,
+                            y: suggestion.y,
+                            iconType: suggestion.iconType,
+                            details: suggestion.details || ''
+                        })
+                    });
+                    const result = await response.json();
+                    if (!response.ok) {
+                        if (response.status === 401) editorLogout();
+                        throw new Error(result.error || 'Не удалось сохранить предложение');
+                    }
+                    Object.assign(suggestion, result.submission);
+                } catch (error) {
+                    console.error(error);
+                    suggestion.x = movedPoint.originalX;
+                    suggestion.y = movedPoint.originalY;
+                    renderSuggestions();
+                    alert(error.message || 'Ошибка при сохранении предложения');
+                }
             }
 
             svg.addEventListener('pointerdown', onPointerDown);
