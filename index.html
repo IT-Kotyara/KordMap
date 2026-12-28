@@ -260,161 +260,6 @@
             text-transform: uppercase;
         }
         .season-continue { margin: 16px 0; }
-        .season-roulette-button {
-            margin: 0 0 18px;
-            padding: 11px 18px;
-            border: 1px solid #d39a34;
-            border-radius: 3px;
-            background: linear-gradient(180deg, #34302b, #151515);
-            color: #f5d276;
-            font-weight: bold;
-            text-transform: uppercase;
-            cursor: pointer;
-            box-shadow: 0 0 16px rgba(211, 154, 52, .2);
-        }
-        .season-roulette-button:hover {
-            background: linear-gradient(180deg, #514025, #20180b);
-            border-color: #ffe398;
-        }
-        .roulette-overlay {
-            position: fixed !important;
-            inset: 0;
-            z-index: 20 !important;
-            display: flex;
-            align-items: flex-start;
-            justify-content: center;
-            overflow-y: auto;
-            padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
-            background: rgba(0, 0, 0, .9);
-            backdrop-filter: blur(8px);
-        }
-        .roulette-overlay[hidden] { display: none !important; }
-        .roulette-dialog {
-            position: relative;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 12px;
-            width: min(100%, 560px);
-            margin-block: auto;
-            padding: 28px clamp(16px, 5vw, 36px);
-            border: 1px solid #625331;
-            background: radial-gradient(ellipse at center, #202020 0, #090909 70%);
-            box-shadow: 0 18px 70px #000;
-            text-align: center;
-        }
-        .roulette-dialog h2 {
-            margin: 0;
-            color: #f2d579;
-            font-size: clamp(1.3rem, 5vw, 2rem);
-            text-transform: uppercase;
-            letter-spacing: .08em;
-        }
-        .roulette-close {
-            position: absolute;
-            top: 10px;
-            right: 10px;
-            width: 40px;
-            height: 40px;
-            border: 1px solid #762525;
-            border-radius: 4px;
-            background: #601414;
-            color: #fff;
-            font-size: 1.4rem;
-            cursor: pointer;
-        }
-        .roulette-attempts {
-            margin: 0;
-            color: #aaa;
-            font-size: .85rem;
-        }
-        .roulette-odds {
-            max-width: 430px;
-            margin: 0;
-            color: #aeb3b7;
-            font-size: .72rem;
-            line-height: 1.5;
-        }
-        .roulette-wheel-wrap {
-            position: relative;
-            width: min(100%, 440px);
-            aspect-ratio: 1;
-            padding: 10px;
-        }
-        .roulette-pointer {
-            position: absolute;
-            z-index: 2;
-            top: 0;
-            left: 50%;
-            width: 0;
-            height: 0;
-            transform: translateX(-50%);
-            border-left: 15px solid transparent;
-            border-right: 15px solid transparent;
-            border-top: 30px solid #f5d276;
-            filter: drop-shadow(0 2px 3px #000);
-        }
-        #roulette-wheel {
-            display: block;
-            width: 100%;
-            height: 100%;
-            overflow: visible;
-            filter: drop-shadow(0 0 12px rgba(0, 0, 0, .9));
-        }
-        .roulette-wheel-face {
-            transform-origin: 200px 200px;
-            transition: transform 5.2s cubic-bezier(.08, .74, .11, 1);
-        }
-        .roulette-wheel-label {
-            fill: #fff;
-            font-size: 12px;
-            font-weight: bold;
-            paint-order: stroke;
-            stroke: rgba(0, 0, 0, .8);
-            stroke-width: 2px;
-            text-anchor: middle;
-            dominant-baseline: middle;
-        }
-        .roulette-center {
-            fill: #111;
-            stroke: #d3a33c;
-            stroke-width: 5px;
-        }
-        .roulette-center-text {
-            fill: #f5d276;
-            font-size: 12px;
-            font-weight: bold;
-            text-anchor: middle;
-            dominant-baseline: middle;
-        }
-        .roulette-result {
-            min-height: 1.5em;
-            margin: 0;
-            color: #fff;
-            font-size: clamp(1rem, 4vw, 1.35rem);
-            font-weight: bold;
-        }
-        .roulette-spin-button {
-            min-width: 160px;
-            min-height: 48px;
-            padding: 10px 24px;
-            border: 2px solid #e8a743;
-            border-radius: 4px;
-            background: linear-gradient(#e97817, #8c2808);
-            color: #fff;
-            font-size: 1.1rem;
-            font-weight: bold;
-            text-transform: uppercase;
-            cursor: pointer;
-            box-shadow: 0 0 16px rgba(255, 115, 14, .3);
-        }
-        .roulette-spin-button:hover:not(:disabled) {
-            background: linear-gradient(#ff9630, #a3370d);
-        }
-        .roulette-spin-button:disabled { opacity: .7; cursor: wait; }
-        @media (prefers-reduced-motion: reduce) {
-            .roulette-wheel-face { transition-duration: .01ms; }
-        }
 
         #map-selector h1 {
             color: var(--accent);
@@ -543,7 +388,6 @@
                 font-size: clamp(1rem, 2.5vh, 1.3rem);
             }
             .season-continue { margin: 0; }
-            .season-roulette-button { margin: 0; }
         }
 
         .brand-block {
@@ -1535,27 +1379,8 @@
             <p>Выберите сезон, чтобы открыть его карты и данные с документами.</p>
             <div class="season-options" id="season-options"></div>
             <button type="button" class="season-continue" onclick="enterSeason()">Продолжить</button>
-            <button type="button" class="season-roulette-button" onclick="openRoulette()">Рулетка Contract Wars</button>
             <p id="season-error" role="status"></p>
         </section>
-        <div class="roulette-overlay" id="roulette-overlay" hidden>
-            <section class="roulette-dialog" role="dialog" aria-modal="true" aria-labelledby="roulette-title">
-                <button type="button" class="roulette-close" aria-label="Закрыть рулетку" onclick="closeRoulette()">×</button>
-                <h2 id="roulette-title">Рулетка Contract Wars</h2>
-                <p class="roulette-attempts">Попытки не ограничены</p>
-                <div class="roulette-wheel-wrap">
-                    <span class="roulette-pointer" aria-hidden="true"></span>
-                    <svg id="roulette-wheel" viewBox="0 0 400 400" role="img" aria-label="Колесо наград">
-                        <g class="roulette-wheel-face" id="roulette-wheel-face"></g>
-                        <circle class="roulette-center" cx="200" cy="200" r="44"></circle>
-                        <text class="roulette-center-text" x="200" y="200">CW</text>
-                    </svg>
-                </div>
-                <p class="roulette-odds">CR — 40% · Камуфляж — 40% · XP — 8% · Оружие — 6% · GP бонус — 3% · GP, SP и BLACK DIVISION — по 1%</p>
-                <p class="roulette-result" id="roulette-result" aria-live="polite">Крутите и испытайте удачу!</p>
-                <button type="button" class="roulette-spin-button" id="roulette-spin-button" onclick="spinRoulette()">Крутить</button>
-            </section>
-        </div>
         <section class="map-selection" id="map-selection" hidden>
         <button type="button" class="season-back-button" onclick="returnToSeasonSelection()">← Выбрать сезон</button>
         <h1>Выберите карту</h1>
@@ -1801,24 +1626,6 @@
         let currentMap = '';
         let currentSeason = 'UNTAR';
         let seasonBackgroundTransitionId = 0;
-        const rouletteRewards = [
-            { label: 'CR', weight: 16, color: '#66717a' },
-            { label: 'Камуфляж', wheelLabel: 'КАМУФЛЯЖ', weight: 16, color: '#52614b' },
-            { label: 'CR', weight: 16, color: '#737d85' },
-            { label: 'Камуфляж', wheelLabel: 'КАМУФЛЯЖ', weight: 16, color: '#596849' },
-            { label: 'CR', weight: 8, color: '#59636b' },
-            { label: 'Камуфляж', wheelLabel: 'КАМУФЛЯЖ', weight: 8, color: '#48543f' },
-            { label: 'XP', weight: 8, color: '#426b3d' },
-            { label: 'Оружие', wheelLabel: 'ОРУЖИЕ', weight: 6, color: '#35404a' },
-            { label: 'Бонус GP', wheelLabel: 'GP БОНУС', weight: 3, color: '#8b762c' },
-            { label: 'GP', weight: 1, color: '#c69c1b' },
-            { label: 'SP', weight: 1, color: '#167c9a' },
-            { label: 'BLACK DIVISION', wheelLabel: 'BLACK DIVISION', weight: 1, color: '#651e23' }
-        ];
-        const rouletteTotalWeight = rouletteRewards.reduce((total, reward) => total + reward.weight, 0);
-        let rouletteRotation = 0;
-        let rouletteIsSpinning = false;
-        let rouletteSelectedReward = null;
         let submissionCoords = null;
         let submissionPlacementMode = false;
         let activeFloorId = null;
@@ -1856,10 +1663,6 @@
         const mapSelection = document.getElementById('map-selection');
         const seasonOptions = document.getElementById('season-options');
         const seasonBackgroundTransition = document.getElementById('season-background-transition');
-        const rouletteOverlay = document.getElementById('roulette-overlay');
-        const rouletteWheelFace = document.getElementById('roulette-wheel-face');
-        const rouletteSpinButton = document.getElementById('roulette-spin-button');
-        const rouletteResult = document.getElementById('roulette-result');
         const mapWrapper = document.getElementById('map-wrapper');
         const floorMenu = document.getElementById('floor-menu');
         const mapTitle = document.getElementById('current-map-title');
@@ -1906,108 +1709,6 @@
         function seasonLabel(season) {
             return season.toLocaleLowerCase() === 'untar' ? 'UNTAR Control' : season;
         }
-
-        function drawRouletteWheel() {
-            const svgNamespace = 'http://www.w3.org/2000/svg';
-            let startAngle = 0;
-            rouletteWheelFace.replaceChildren();
-
-            rouletteRewards.forEach((reward) => {
-                const sliceAngle = reward.weight / rouletteTotalWeight * 360;
-                const endAngle = startAngle + sliceAngle;
-                const startRadians = (startAngle - 90) * Math.PI / 180;
-                const endRadians = (endAngle - 90) * Math.PI / 180;
-                const startX = 200 + 174 * Math.cos(startRadians);
-                const startY = 200 + 174 * Math.sin(startRadians);
-                const endX = 200 + 174 * Math.cos(endRadians);
-                const endY = 200 + 174 * Math.sin(endRadians);
-                const sector = document.createElementNS(svgNamespace, 'path');
-                sector.setAttribute('d', `M 200 200 L ${startX} ${startY} A 174 174 0 ${sliceAngle > 180 ? 1 : 0} 1 ${endX} ${endY} Z`);
-                sector.setAttribute('fill', reward.color);
-                sector.setAttribute('stroke', '#191919');
-                sector.setAttribute('stroke-width', '2');
-                rouletteWheelFace.appendChild(sector);
-
-                if (sliceAngle >= 7) {
-                    const label = document.createElementNS(svgNamespace, 'text');
-                    label.setAttribute('class', 'roulette-wheel-label');
-                    label.setAttribute('x', '200');
-                    label.setAttribute('y', '73');
-                    label.setAttribute('font-size', sliceAngle < 12 ? '8' : '11');
-                    label.setAttribute('transform', `rotate(${startAngle + sliceAngle / 2} 200 200)`);
-                    label.textContent = reward.wheelLabel || reward.label;
-                    rouletteWheelFace.appendChild(label);
-                }
-                startAngle = endAngle;
-            });
-        }
-
-        function openRoulette() {
-            if (!rouletteWheelFace.childElementCount) drawRouletteWheel();
-            rouletteOverlay.hidden = false;
-            rouletteOverlay.querySelector('.roulette-close').focus();
-        }
-
-        function closeRoulette() {
-            rouletteOverlay.hidden = true;
-            document.querySelector('.season-roulette-button').focus();
-        }
-
-        function chooseRouletteReward() {
-            const threshold = Math.random() * rouletteTotalWeight;
-            let accumulatedWeight = 0;
-            return rouletteRewards.find((reward) => {
-                accumulatedWeight += reward.weight;
-                return threshold < accumulatedWeight;
-            }) || rouletteRewards[rouletteRewards.length - 1];
-        }
-
-        function spinRoulette() {
-            if (rouletteIsSpinning) return;
-            rouletteIsSpinning = true;
-            rouletteSelectedReward = chooseRouletteReward();
-            rouletteSpinButton.disabled = true;
-            rouletteSpinButton.textContent = 'Крутится…';
-            rouletteResult.textContent = 'Колесо вращается…';
-
-            let selectedStartAngle = 0;
-            for (const reward of rouletteRewards) {
-                const sliceAngle = reward.weight / rouletteTotalWeight * 360;
-                if (reward === rouletteSelectedReward) {
-                    selectedStartAngle += sliceAngle / 2;
-                    break;
-                }
-                selectedStartAngle += sliceAngle;
-            }
-
-            const currentAngle = ((rouletteRotation % 360) + 360) % 360;
-            const targetAngle = (360 - selectedStartAngle + 360) % 360;
-            const alignment = (targetAngle - currentAngle + 360) % 360;
-            const nextRotation = rouletteRotation + 5 * 360 + alignment;
-            rouletteWheelFace.style.transition = 'none';
-            rouletteWheelFace.style.transform = `rotate(${rouletteRotation}deg)`;
-            rouletteWheelFace.getBoundingClientRect();
-            requestAnimationFrame(() => {
-                rouletteWheelFace.style.transition = '';
-                rouletteWheelFace.style.transform = `rotate(${nextRotation}deg)`;
-                const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-                window.setTimeout(completeRouletteSpin, reducedMotion ? 100 : 5500);
-            });
-            rouletteRotation = nextRotation;
-        }
-
-        function completeRouletteSpin() {
-            if (!rouletteIsSpinning) return;
-            rouletteIsSpinning = false;
-            rouletteSpinButton.disabled = false;
-            rouletteSpinButton.textContent = 'Крутить ещё';
-            rouletteResult.textContent = `Выпало: ${rouletteSelectedReward.label}`;
-        }
-
-        rouletteWheelFace.addEventListener('transitionend', (event) => {
-            if (event.target !== rouletteWheelFace || event.propertyName !== 'transform') return;
-            completeRouletteSpin();
-        });
 
         function seasonBackgroundPath(season) {
             return season.toLocaleLowerCase() === 'untar' || season.toLocaleLowerCase() === 'untar control'
@@ -3353,10 +3054,6 @@
 
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') {
-                if (!rouletteOverlay.hidden) {
-                    closeRoulette();
-                    return;
-                }
                 if (lightbox.classList.contains('active')) {
                     closeLightbox();
                     return;
