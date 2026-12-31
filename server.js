@@ -2,6 +2,8 @@ const express = require('express');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { Worker } = require('node:worker_threads');
+const pointViews = require('./point-views');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -47,13 +49,63 @@ function isValidFloor(floor) {
   return typeof floor === 'string' && /^floor--?\d+$/.test(floor);
 }
 
-app.get('/', (req, res) => {
+// A single storage worker serializes mutations and keeps large JSON operations
+// off the HTTP event loop. A failed worker takes the process down for restart.
+const worker = new Worker(path.join(ROOT, 'store-worker.js'), { workerData: DATA_DIR });
+const pending = new Map();
+let nextRequest = 0;
+worker.on('message', ({ requestId, result, error }) => {
+  const { resolve, reject } = pending.get(requestId);
+  pending.delete(requestId);
+  if (error) reject(error);
+  else resolve(result);
+});
+
+function store(action, args) {
+  return new Promise((resolve, reject) => {
+    const requestId = ++nextRequest;
+    worker.postMessage({ requestId, action, args });
+    pending.set(requestId, { resolve, reject });
+  });
+}
+
+const views = pointViews(DATA_DIR, store);
+const maps = fs.readdirSync(path.join(ROOT, 'map'), { withFileTypes: true })
+  .filter(entry => entry.isDirectory() && isValidMap(entry.name))
+  .map(entry => entry.name);
+
+function requireEditor(req, res, next) {
+  if (!isEditor(req)) return res.status(401).json({ error: 'Unauthorized' });
+  next();
+}
+
+async function requireSeason(req, res, next) {
+  const input = req.method === 'GET' || req.method === 'HEAD' ? req.query : req.body;
+  const season = input?.season;
+  const directory = getSeasonDirectory(season);
+  if (!directory) return res.status(400).json({ error: 'Invalid season' });
+  const stat = await fs.promises.stat(directory).catch(error => {
+    if (error.code !== 'ENOENT') throw error;
+  });
+  if (!stat?.isDirectory()) return res.status(400).json({ error: 'Invalid season' });
+  req.location = { season, map: input.map };
+  next();
+}
+
+const requireLocation = [requireSeason, (req, res, next) => {
+  const { season, map } = req.location;
+  if (!isValidMap(map)) return res.status(400).json({ error: 'Invalid map' });
+  req.location.pointsFile = path.join(SEASONS_DIR, season, map + '-points.json');
+  next();
+}];
+
+app.get(['/', '/index.html'], (req, res) => {
   res.sendFile(path.join(__dirname, 'index.html'));
 });
 
-app.get('/api/seasons', (_req, res) => {
+app.get('/api/seasons', async (_req, res) => {
   try {
-    const seasons = fs.readdirSync(SEASONS_DIR, { withFileTypes: true })
+    const seasons = (await fs.promises.readdir(SEASONS_DIR, { withFileTypes: true }))
       .filter((entry) => entry.isDirectory())
       .map((entry) => entry.name)
       .sort((a, b) => a.localeCompare(b));
@@ -76,94 +128,72 @@ app.post('/api/login', (req, res) => {
   return res.json({ ok: true, token });
 });
 
-app.post('/api/save-points', (req, res) => {
-  if (!isEditor(req)) {
-    return res.status(401).json({ error: 'Unauthorized' });
+app.post('/api/save-points', requireEditor, requireLocation, async (req, res) => {
+  const { points } = req.body;
+  // A marker response contains derived URLs. Persisting them would replace
+  // the original images in the only authoritative copy of the map.
+  if (!Array.isArray(points) || points.some(point => !point || typeof point !== 'object'
+      || (typeof point.image === 'string' && point.image.startsWith('/api/point-image?')))) {
+    return res.status(400).json({ error: 'Expected full points' });
   }
-
-  const { map, points, season } = req.body || {};
-  const seasonDirectory = getSeasonDirectory(season);
-  if (!seasonDirectory || !fs.existsSync(seasonDirectory) || !isValidMap(map) || !Array.isArray(points)) {
-    return res.status(400).json({ error: 'Invalid body' });
-  }
-
-  const filePath = path.join(seasonDirectory, `${map}-points.json`);
-  try {
-    fs.writeFileSync(
-      filePath,
-      JSON.stringify({ map, season, points }, null, 2),
-      'utf8'
-    );
-    return res.json({ ok: true, path: `/data/seasons/${encodeURIComponent(season)}/${map}-points.json` });
-  } catch (e) {
-    console.error(e);
-    return res.status(500).json({ error: 'Write failed' });
-  }
+  const { season, map } = req.location;
+  await store('save', { ...req.location, points });
+  res.json({ ok: true, path: `/data/seasons/${encodeURIComponent(season)}/${map}-points.json` });
 });
 
-app.get('/api/points', (req, res) => {
-  const { map, season } = req.query;
-  const seasonDirectory = getSeasonDirectory(season);
-  if (!seasonDirectory || !fs.existsSync(seasonDirectory) || !isValidMap(map)) {
-    return res.status(400).json({ error: 'Invalid map or season' });
-  }
-
-  const filePath = path.join(seasonDirectory, `${map}-points.json`);
-  try {
-    if (fs.existsSync(filePath)) {
-      return res.sendFile(filePath);
+app.get('/api/map-previews', requireSeason, async (req, res) => {
+  const { season } = req.location;
+  const previews = await Promise.all(maps.map(async map => {
+    try {
+      return [map, (await views.get(season, map)).preview];
+    } catch (error) {
+      // A broken import should not hide every other card.
+      console.error(error);
+      return [map, null];
     }
-
-    // Keep existing default-season data visible after moving to season folders.
-    const legacyPath = path.join(DATA_DIR, `${map}-points.json`);
-    if (season === 'Kord Breach' && fs.existsSync(legacyPath)) {
-      return res.sendFile(legacyPath);
-    }
-    return res.json({ map, season, points: [] });
-  } catch (e) {
-    console.error(e);
-    return res.status(500).json({ error: 'Could not load points' });
-  }
+  }));
+  res.json({ season, maps: Object.fromEntries(previews) });
 });
 
-app.get('/api/submissions', (req, res) => {
-  if (!isEditor(req)) {
-    return res.status(401).json({ error: 'Unauthorized' });
+app.get('/api/points', requireLocation, async (req, res) => {
+  const { season, map } = req.location;
+  if (req.query.view === 'markers') {
+    const { markers } = await views.get(season, map);
+    return res.type('json').send(markers);
   }
-
-  const { season, map } = req.query;
-  const seasonDirectory = getSeasonDirectory(season);
-  if (!seasonDirectory || !fs.existsSync(seasonDirectory) || !isValidMap(map)) {
-    return res.status(400).json({ error: 'Invalid map or season' });
-  }
-
-  const filePath = path.join(SUBMISSIONS_DIR, season, `${map}-submissions.json`);
-  try {
-    if (!fs.existsSync(filePath)) {
-      return res.json({ map, season, submissions: [] });
-    }
-
-    const submissions = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-    if (!Array.isArray(submissions)) {
-      return res.status(500).json({ error: 'Submission store is invalid' });
-    }
-    return res.json({ map, season, submissions });
-  } catch (e) {
-    console.error(e);
-    return res.status(500).json({ error: 'Could not load submissions' });
-  }
+  const source = await views.source(season, map);
+  if (source) return res.sendFile(source.file);
+  res.json({ map, season, points: [] });
 });
 
-app.put('/api/submissions/:id', (req, res) => {
-  if (!isEditor(req)) {
-    return res.status(401).json({ error: 'Unauthorized' });
-  }
+app.get('/api/point-image', requireLocation, async (req, res) => {
+  const { season, map } = req.location;
+  const { key } = req.query;
+  if (typeof key !== 'string' || !/^[a-f0-9]{64}$/.test(key)) return res.sendStatus(404);
+  const image = await views.image(season, map, key);
+  if (!image) return res.sendStatus(404);
+  res.set('Cache-Control', 'private, max-age=86400, immutable');
+  res.set('X-Content-Type-Options', 'nosniff');
+  res.type(image.type).send(image.bytes);
+});
 
-  const { season, map, floor, x, y, iconType, details, image } = req.body || {};
-  const seasonDirectory = getSeasonDirectory(season);
-  if (!seasonDirectory || !fs.existsSync(seasonDirectory) || !isValidMap(map)
-      || !/^[\w-]{1,80}$/.test(req.params.id)
-      || !isValidFloor(floor)
+app.get('/api/submissions', requireEditor, requireLocation, async (req, res) => {
+  res.type('json').send(await store('list', req.location));
+});
+
+function submissionAction(action) {
+  return async (req, res) => {
+    const { id } = req.params;
+    if (!/^[\w-]{1,80}$/.test(id)) return res.status(400).json({ error: 'Invalid submission ID' });
+    const result = await store(action, { ...req.location, id, ...req.changes });
+    if (!result) return res.status(404).json({ error: 'Submission not found' });
+    res.json(result);
+  };
+}
+
+app.put('/api/submissions/:id', requireEditor, requireLocation, (req, res, next) => {
+  const { floor, x, y, iconType, details, image } = req.body;
+  if (!isValidFloor(floor)
       || ((x === undefined) !== (y === undefined))
       || (x !== undefined && (!Number.isFinite(x) || !Number.isFinite(y)))
       || typeof iconType !== 'string' || !iconType.trim()
@@ -173,169 +203,25 @@ app.put('/api/submissions/:id', (req, res) => {
     return res.status(400).json({ error: 'Invalid submission' });
   }
 
-  const submissionsPath = path.join(SUBMISSIONS_DIR, season, `${map}-submissions.json`);
-  try {
-    if (!fs.existsSync(submissionsPath)) {
-      return res.status(404).json({ error: 'Submission not found' });
-    }
+  const fields = { floor, iconType: iconType.trim(), details };
+  if (x !== undefined) Object.assign(fields, { x, y });
+  if (image !== undefined) fields.image = image;
+  req.changes = { fields };
+  next();
+}, submissionAction('update'));
 
-    const submissions = JSON.parse(fs.readFileSync(submissionsPath, 'utf8'));
-    if (!Array.isArray(submissions)) {
-      return res.status(500).json({ error: 'Submission store is invalid' });
-    }
-    const submission = submissions.find((item) => String(item.id) === req.params.id);
-    if (!submission) {
-      return res.status(404).json({ error: 'Submission not found' });
-    }
+app.delete('/api/submissions/:id', requireEditor, requireLocation, submissionAction('delete'));
 
-    submission.floor = floor;
-    if (x !== undefined) {
-      submission.x = x;
-      submission.y = y;
-    }
-    submission.iconType = iconType.trim();
-    submission.details = details;
-    if (image !== undefined) submission.image = image;
+app.post('/api/submissions/:id/approve', requireEditor, requireLocation, (req, res, next) => {
+  const { omitAuthor = false } = req.body;
+  if (typeof omitAuthor !== 'boolean') return res.status(400).json({ error: 'Invalid omitAuthor' });
+  req.changes = { omitAuthor };
+  next();
+}, submissionAction('approve'));
 
-    const tempPath = `${submissionsPath}.${process.pid}.${crypto.randomUUID()}.tmp`;
-    fs.writeFileSync(tempPath, JSON.stringify(submissions, null, 2), 'utf8');
-    fs.renameSync(tempPath, submissionsPath);
-    return res.json({ ok: true, submission });
-  } catch (e) {
-    console.error(e);
-    return res.status(500).json({ error: 'Could not update submission' });
-  }
-});
-
-app.delete('/api/submissions/:id', (req, res) => {
-  if (!isEditor(req)) {
-    return res.status(401).json({ error: 'Unauthorized' });
-  }
-
-  const { season, map } = req.body || {};
-  const seasonDirectory = getSeasonDirectory(season);
-  if (!seasonDirectory || !fs.existsSync(seasonDirectory) || !isValidMap(map)
-      || !/^[\w-]{1,80}$/.test(req.params.id)) {
-    return res.status(400).json({ error: 'Invalid map, season, or submission ID' });
-  }
-
-  const submissionsPath = path.join(SUBMISSIONS_DIR, season, `${map}-submissions.json`);
-  try {
-    if (!fs.existsSync(submissionsPath)) {
-      return res.status(404).json({ error: 'Submission not found' });
-    }
-
-    const submissions = JSON.parse(fs.readFileSync(submissionsPath, 'utf8'));
-    if (!Array.isArray(submissions)) {
-      return res.status(500).json({ error: 'Submission store is invalid' });
-    }
-    const submissionIndex = submissions.findIndex((item) => String(item.id) === req.params.id);
-    if (submissionIndex === -1) {
-      return res.status(404).json({ error: 'Submission not found' });
-    }
-
-    submissions.splice(submissionIndex, 1);
-    const tempPath = `${submissionsPath}.${process.pid}.${crypto.randomUUID()}.tmp`;
-    fs.writeFileSync(tempPath, JSON.stringify(submissions, null, 2), 'utf8');
-    fs.renameSync(tempPath, submissionsPath);
-    return res.json({ ok: true });
-  } catch (e) {
-    console.error(e);
-    return res.status(500).json({ error: 'Could not delete submission' });
-  }
-});
-
-app.post('/api/submissions/:id/approve', (req, res) => {
-  if (!isEditor(req)) {
-    return res.status(401).json({ error: 'Unauthorized' });
-  }
-
-  const { season, map, omitAuthor = false } = req.body || {};
-  const seasonDirectory = getSeasonDirectory(season);
-  if (!seasonDirectory || !fs.existsSync(seasonDirectory) || !isValidMap(map)
-      || typeof omitAuthor !== 'boolean'
-      || !/^[\w-]{1,80}$/.test(req.params.id)) {
-    return res.status(400).json({ error: 'Invalid map, season, or submission ID' });
-  }
-
-  const pointsPath = path.join(seasonDirectory, `${map}-points.json`);
-  const legacyPointsPath = path.join(DATA_DIR, `${map}-points.json`);
-  const submissionsPath = path.join(SUBMISSIONS_DIR, season, `${map}-submissions.json`);
-  try {
-    let pointsData;
-    if (fs.existsSync(pointsPath)) {
-      pointsData = JSON.parse(fs.readFileSync(pointsPath, 'utf8'));
-    } else if (season === 'Kord Breach' && fs.existsSync(legacyPointsPath)) {
-      pointsData = JSON.parse(fs.readFileSync(legacyPointsPath, 'utf8'));
-    } else {
-      pointsData = { map, season, points: [] };
-    }
-
-    if (!Array.isArray(pointsData.points)) {
-      return res.status(500).json({ error: 'Point store is invalid' });
-    }
-
-    const submissions = fs.existsSync(submissionsPath)
-      ? JSON.parse(fs.readFileSync(submissionsPath, 'utf8'))
-      : [];
-    if (!Array.isArray(submissions)) {
-      return res.status(500).json({ error: 'Submission store is invalid' });
-    }
-
-    const submissionIndex = submissions.findIndex((item) => String(item.id) === req.params.id);
-    const existingPoint = pointsData.points.find((point) => String(point.id) === req.params.id);
-    if (submissionIndex === -1 && !existingPoint) {
-      return res.status(404).json({ error: 'Submission not found' });
-    }
-
-    const submission = submissionIndex >= 0 ? submissions[submissionIndex] : existingPoint;
-    const point = {
-      id: String(submission.id),
-      floor: submission.floor,
-      x: submission.x,
-      y: submission.y,
-      iconType: submission.iconType,
-      details: submission.details || '',
-      image: submission.image || null
-    };
-    if (!omitAuthor && typeof submission.author === 'string' && submission.author.trim()) {
-      point.author = submission.author.trim();
-    }
-    if (existingPoint) {
-      if (omitAuthor) {
-        delete existingPoint.author;
-      } else if (point.author) {
-        existingPoint.author = point.author;
-      }
-    } else {
-      pointsData.points.push(point);
-    }
-
-    const writeJsonAtomically = (filePath, value) => {
-      const tempPath = `${filePath}.${process.pid}.${crypto.randomUUID()}.tmp`;
-      fs.writeFileSync(tempPath, JSON.stringify(value, null, 2), 'utf8');
-      fs.renameSync(tempPath, filePath);
-    };
-
-    writeJsonAtomically(pointsPath, { map, season, points: pointsData.points });
-    if (submissionIndex >= 0) {
-      submissions.splice(submissionIndex, 1);
-      fs.mkdirSync(path.dirname(submissionsPath), { recursive: true });
-      writeJsonAtomically(submissionsPath, submissions);
-    }
-
-    return res.json({ ok: true, point });
-  } catch (e) {
-    console.error(e);
-    return res.status(500).json({ error: 'Could not approve submission' });
-  }
-});
-
-app.post('/api/submissions', (req, res) => {
-  const { season, map, point } = req.body || {};
-  const seasonDirectory = getSeasonDirectory(season);
-  if (!seasonDirectory || !fs.existsSync(seasonDirectory) || !isValidMap(map)
-      || !point || typeof point !== 'object'
+app.post('/api/submissions', requireLocation, async (req, res) => {
+  const { point } = req.body;
+  if (!point || typeof point !== 'object'
       || !Number.isFinite(point.x) || !Number.isFinite(point.y)
       || !isValidFloor(point.floor)
       || typeof point.iconType !== 'string' || !point.iconType.trim()
@@ -347,8 +233,6 @@ app.post('/api/submissions', (req, res) => {
     return res.status(400).json({ error: 'Invalid submission' });
   }
 
-  const submissionDirectory = path.join(SUBMISSIONS_DIR, season);
-  const filePath = path.join(submissionDirectory, `${map}-submissions.json`);
   const submission = {
     ...point,
     id: crypto.randomUUID(),
@@ -359,34 +243,35 @@ app.post('/api/submissions', (req, res) => {
   } else {
     delete submission.author;
   }
-  try {
-    fs.mkdirSync(submissionDirectory, { recursive: true });
-    const submissions = fs.existsSync(filePath)
-      ? JSON.parse(fs.readFileSync(filePath, 'utf8'))
-      : [];
-    if (!Array.isArray(submissions)) {
-      return res.status(500).json({ error: 'Submission store is invalid' });
-    }
-    submissions.push(submission);
-    const tempPath = `${filePath}.tmp`;
-    fs.writeFileSync(tempPath, JSON.stringify(submissions, null, 2), 'utf8');
-    fs.renameSync(tempPath, filePath);
-    return res.status(201).json({ ok: true });
-  } catch (e) {
-    console.error(e);
-    return res.status(500).json({ error: 'Could not save submission' });
-  }
+  const result = await store('create', { ...req.location, submission });
+  res.status(201).json(result);
+});
+
+app.use('/api', (error, req, res, next) => {
+  if (res.headersSent || error.status) return next(error);
+  console.error(error);
+  res.status(500).json({ error: 'Could not access map data' });
 });
 
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true, dataDir: DATA_DIR });
 });
 
-app.use('/data/submissions', (_req, res) => {
-  res.sendStatus(404);
+// Keep filenames stable and let repeat visits reuse artwork for an hour.
+// HTML, map configuration and public point files still revalidate.
+const artwork = { maxAge: '1h' };
+app.use('/icons', express.static(path.join(ROOT, 'icons'), artwork));
+app.use('/map', express.static(path.join(ROOT, 'map'), {
+  setHeaders(res, file) {
+    if (file.endsWith('.webp')) res.set('Cache-Control', 'public, max-age=3600');
+  }
+}));
+app.get(/^\/[\w-]+\.(?:ico|woff|jpg|webp)$/, express.static(ROOT, artwork));
+app.use('/data/seasons', express.static(SEASONS_DIR));
+app.get('/data/:map-points.json', (req, res) => {
+  if (!isValidMap(req.params.map)) return res.sendStatus(404);
+  res.sendFile(path.join(DATA_DIR, req.params.map + '-points.json'));
 });
-
-app.use(express.static(ROOT));
 
 app.listen(PORT, () => {
   console.log(`Listening on ${PORT}`);

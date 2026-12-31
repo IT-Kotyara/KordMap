@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="730" viewBox="0 0 960 730" role="img" aria-labelledby="title desc">
+  <title id="title">KordMap performance on synthetic data</title>
+  <desc id="desc">The median browser journey fell from 7888 to 606 milliseconds. Warm selector p95 fell from 251.12 to 2.61 milliseconds. Season list p95 during edits fell from 21.4 to 0.77 milliseconds.</desc>
+  <style>
+    text { font-family: "DejaVu Sans", sans-serif; fill: #f3f5f8; font-size: 19px }
+    .heading { font-size: 24px; font-weight: bold }
+    .note { fill: #b7c3d2; font-size: 16px }
+    .before { fill: #ffb365 }
+    .after { fill: #57e1bb }
+    .value { font-family: "DejaVu Sans Mono", monospace; text-anchor: end }
+    .grid { stroke: #384354; stroke-width: 1 }
+  </style>
+  <rect width="960" height="730" rx="14" fill="#141b25"/>
+  <text x="34" y="46" class="heading">KordMap  /  Local measurements</text>
+  <rect x="623" y="29" width="16" height="16" class="before"/>
+  <text x="650" y="44">Original</text>
+  <rect x="784" y="29" width="16" height="16" class="after"/>
+  <text x="811" y="44">Patched</text>
+  <text x="34" y="79" class="note">Synthetic season  ·  12 maps × 24 image-backed points  ·  All times in milliseconds  ·  Lower is better</text>
+  <path class="grid" d="M34 104H926 M34 309H926 M480 334V662 M34 683H926"/>
+  <text x="34" y="146" class="heading">From season selection to the first open photo</text>
+  <text x="34" y="176" class="note">Median of 5 fresh Chromium visits per version  ·  50 Mbps download  ·  40 ms latency</text>
+  <text x="34" y="230">Original</text>
+  <text x="34" y="272">Patched</text>
+  <!-- 680 px = 8000 ms -->
+  <rect x="138" y="207" width="670.48" height="28" class="before"/>
+  <rect x="138" y="249" width="51.51" height="28" class="after"/>
+  <text x="921" y="230" class="value before">7,888</text>
+  <text x="921" y="272" class="value after">606</text>
+  <g transform="translate(34 0)">
+    <text y="359" class="heading">Warm selector</text>
+    <text y="390" class="note">8 simultaneous clients  ·  120 visits</text>
+    <!-- 300 px = 300 ms -->
+    <path class="grid" d="M58 419V650 M158 419V650 M258 419V650 M358 419V650"/>
+    <text y="462">p50</text>
+    <rect x="58" y="431" width="182.69" height="16" class="before"/>
+    <rect x="58" y="459" width="1.61" height="16" class="after"/>
+    <text x="412" y="446" class="value before">182.69</text>
+    <text x="412" y="474" class="value after">1.61</text>
+    <text y="544">p95</text>
+    <rect x="58" y="513" width="251.12" height="16" class="before"/>
+    <rect x="58" y="541" width="2.61" height="16" class="after"/>
+    <text x="412" y="528" class="value before">251.12</text>
+    <text x="412" y="556" class="value after">2.61</text>
+    <text y="626">p99</text>
+    <rect x="58" y="595" width="258.18" height="16" class="before"/>
+    <rect x="58" y="623" width="4.66" height="16" class="after"/>
+    <text x="412" y="610" class="value before">258.18</text>
+    <text x="412" y="638" class="value after">4.66</text>
+    <text x="53" y="670" class="note">0</text>
+    <text x="143" y="670" class="note">100</text>
+    <text x="243" y="670" class="note">200</text>
+    <text x="343" y="670" class="note">300</text>
+  </g>
+  <g transform="translate(514 0)">
+    <text y="359" class="heading">Season list during edits</text>
+    <text y="390" class="note">One request per submission move  ·  120 edits</text>
+    <!-- 280 px = 40 ms -->
+    <path class="grid" d="M58 419V650 M128 419V650 M198 419V650 M268 419V650 M338 419V650"/>
+    <text y="462">p50</text>
+    <rect x="58" y="431" width="132.65" height="16" class="before"/>
+    <rect x="58" y="459" width="3.92" height="16" class="after"/>
+    <text x="407" y="446" class="value before">18.95</text>
+    <text x="407" y="474" class="value after">0.56</text>
+    <text y="544">p95</text>
+    <rect x="58" y="513" width="149.8" height="16" class="before"/>
+    <rect x="58" y="541" width="5.39" height="16" class="after"/>
+    <text x="407" y="528" class="value before">21.40</text>
+    <text x="407" y="556" class="value after">0.77</text>
+    <text y="626">p99</text>
+    <rect x="58" y="595" width="272.72" height="16" class="before"/>
+    <rect x="58" y="623" width="14.21" height="16" class="after"/>
+    <text x="407" y="610" class="value before">38.96</text>
+    <text x="407" y="638" class="value after">2.03</text>
+    <text x="53" y="670" class="note">0</text>
+    <text x="118" y="670" class="note">10</text>
+    <text x="188" y="670" class="note">20</text>
+    <text x="258" y="670" class="note">30</text>
+    <text x="328" y="670" class="note">40</text>
+  </g>
+  <text x="34" y="712" class="note">Loopback tests use separate scales. Cold indexing and first-photo costs are detailed in the benchmark notes.</text>
+</svg>

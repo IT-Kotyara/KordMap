@@ -1385,18 +1385,18 @@
         <button type="button" class="season-back-button" onclick="returnToSeasonSelection()">← Выбрать сезон</button>
         <h1>Выберите карту</h1>
         <div class="map-grid">
-            <div class="map-card" onclick="initMap('таможня')">Таможня</div>
-            <div class="map-card" onclick="initMap('завод')">Завод</div>
-            <div class="map-card" onclick="initMap('развязка')">Развязка</div>
-            <div class="map-card" onclick="initMap('берег')">Берег</div>
-            <div class="map-card" onclick="initMap('лес')">Лес</div>
-            <div class="map-card" onclick="initMap('маяк')">Маяк</div>
-            <div class="map-card" onclick="initMap('резерв')">Резерв</div>
-            <div class="map-card" onclick="initMap('улицы')">Улицы Таркова</div>
-            <div class="map-card" onclick="initMap('эпицентр')">Эпицентр</div>
-            <div class="map-card" onclick="initMap('лаборатория')">Лаборатория</div>
-            <div class="map-card" onclick="initMap('лабиринт')">Лабиринт</div>
-            <div class="map-card" onclick="initMap('ледокол')">Ледокол</div>
+            <div class="map-card" data-map="таможня" onclick="initMap(this.dataset.map)">Таможня</div>
+            <div class="map-card" data-map="завод" onclick="initMap(this.dataset.map)">Завод</div>
+            <div class="map-card" data-map="развязка" onclick="initMap(this.dataset.map)">Развязка</div>
+            <div class="map-card" data-map="берег" onclick="initMap(this.dataset.map)">Берег</div>
+            <div class="map-card" data-map="лес" onclick="initMap(this.dataset.map)">Лес</div>
+            <div class="map-card" data-map="маяк" onclick="initMap(this.dataset.map)">Маяк</div>
+            <div class="map-card" data-map="резерв" onclick="initMap(this.dataset.map)">Резерв</div>
+            <div class="map-card" data-map="улицы" onclick="initMap(this.dataset.map)">Улицы Таркова</div>
+            <div class="map-card" data-map="эпицентр" onclick="initMap(this.dataset.map)">Эпицентр</div>
+            <div class="map-card" data-map="лаборатория" onclick="initMap(this.dataset.map)">Лаборатория</div>
+            <div class="map-card" data-map="лабиринт" onclick="initMap(this.dataset.map)">Лабиринт</div>
+            <div class="map-card" data-map="ледокол" onclick="initMap(this.dataset.map)">Ледокол</div>
         </div>
         <div class="brand-block">
             <h2>Тарковское Метадвижение <img src="favicon.ico" alt=""></h2>
@@ -1802,7 +1802,7 @@
         function returnToSeasonSelection() {
             mapSelection.hidden = true;
             seasonSelection.hidden = false;
-            mapCardObserver?.disconnect();
+            stopMapPreviews();
             mapSelector.scrollTop = 0;
         }
 
@@ -1849,7 +1849,7 @@
         });
 
         async function persistPoints() {
-            if (!isEditor || !currentMap) return false;
+            if (!isEditor || !currentMap || !fullPointsLoaded) return false;
             try {
                 const res = await fetch('/api/save-points', {
                     method: 'POST',
@@ -1876,57 +1876,53 @@
         }
 
         let mapCardObserver = null;
-        function loadMapCardMeta() {
+        let previewRequest = null;
+
+        function stopMapPreviews() {
             mapCardObserver?.disconnect();
-            const cards = Array.from(document.querySelectorAll('.map-card'));
-            cards.forEach((card) => {
-                if (!card.dataset.baseLabel) {
-                    card.dataset.baseLabel = (card.querySelector('.map-card-name')?.textContent || card.textContent)
-                        .trim().replace(/\s*\(\d+\)\s*$/, '');
-                }
-            });
-            if (!('IntersectionObserver' in window)) {
-                cards.forEach(loadMapCardMetaForCard);
-                return;
-            }
-            mapCardObserver = new IntersectionObserver((entries, observer) => {
-                entries.forEach((entry) => {
-                    if (!entry.isIntersecting) return;
-                    observer.unobserve(entry.target);
-                    loadMapCardMetaForCard(entry.target);
-                });
-            }, { root: mapSelector, rootMargin: '250px 0px' });
-            cards.forEach((card) => mapCardObserver.observe(card));
+            previewRequest?.abort();
         }
 
-        async function loadMapCardMetaForCard(card) {
-            const match = (card.getAttribute('onclick') || '').match(/initMap\(\s*['"]([^'"]+)['"]\s*\)/);
-            if (!match) return;
-
-            const mapName = match[1];
-            const baseLabel = card.dataset.baseLabel;
-            if (card.dataset.loadedSeason === currentSeason) return;
-
+        async function loadMapCardMeta() {
+            stopMapPreviews();
+            const cards = document.querySelectorAll('.map-card');
             const season = currentSeason;
-            let count = 0;
-            const icons = new Set();
-            try {
-                const query = new URLSearchParams({ season, map: mapName });
-                const res = await fetch(`/api/points?${query}`);
-                if (res.ok) {
-                    const data = await res.json();
-                    const points = Array.isArray(data.points) ? data.points : [];
-                    count = points.length;
-                    points.forEach(point => {
-                        if (point.iconType) icons.add(point.iconType);
+            previewRequest = new AbortController();
+            const { signal } = previewRequest;
+            if ('IntersectionObserver' in window) {
+                mapCardObserver = new IntersectionObserver((entries, observer) => {
+                    entries.forEach(entry => {
+                        if (!entry.isIntersecting) return;
+                        observer.unobserve(entry.target);
+                        loadCardBackground(entry.target);
                     });
-                }
-            } catch (error) {
-                console.error(`Could not load map preview data for ${mapName}`, error);
+                }, { root: mapSelector, rootMargin: '250px 0px' });
             }
+            cards.forEach(card => {
+                card.dataset.baseLabel ||= card.textContent.trim();
+                if (card.dataset.loadedSeason !== season) card.textContent = card.dataset.baseLabel;
+                if (mapCardObserver) mapCardObserver.observe(card);
+                else loadCardBackground(card);
+            });
 
-            if (!card.isConnected || currentSeason !== season) return;
-            card.dataset.loadedSeason = season;
+            try {
+                const response = await fetch('/api/map-previews?' + new URLSearchParams({ season }), { signal });
+                if (!response.ok) throw new Error('Could not load map previews');
+                const { maps } = await response.json();
+                if (signal.aborted || currentSeason !== season) return;
+                cards.forEach(card => {
+                    const preview = maps[card.dataset.map];
+                    if (preview) renderMapPreview(card, preview);
+                    else card.textContent = card.dataset.baseLabel;
+                });
+            } catch (error) {
+                if (!signal.aborted) console.error(error);
+            }
+        }
+
+        function renderMapPreview(card, { count, icons }) {
+            const baseLabel = card.dataset.baseLabel;
+            card.dataset.loadedSeason = currentSeason;
             card.replaceChildren();
 
             const nameEl = document.createElement('div');
@@ -1936,7 +1932,7 @@
 
             const iconsEl = document.createElement('div');
             iconsEl.className = 'map-card-icons';
-            Array.from(icons).sort().forEach(type => {
+            icons.forEach(type => {
                 const img = document.createElement('img');
                 img.src = `icons/${type} noicon.webp`;
                 img.alt = type;
@@ -1947,12 +1943,15 @@
                 iconsEl.appendChild(img);
             });
             card.appendChild(iconsEl);
+        }
 
+        function loadCardBackground(card) {
             if (card.dataset.backgroundLoaded !== 'true') {
-                const imageName = mapName.toLocaleLowerCase();
+                const imageName = card.dataset.map;
                 const url = `map/${imageName}/${imageName}.webp`;
                 const image = new Image();
                 image.decoding = 'async';
+                image.fetchPriority = 'low';
                 image.onload = () => {
                     if (!card.isConnected) return;
                     card.style.backgroundImage = `url('${url}')`;
@@ -1969,9 +1968,19 @@
         }
 
         // 1. Initialization
+        let mapRequest = null;
+        let fullPointsLoaded = false;
+
         async function initMap(mapName) {
             closeSuggestionView();
-            mapCardObserver?.disconnect();
+            stopMapPreviews();
+            mapRequest?.abort();
+            mapRequest = new AbortController();
+            const { signal } = mapRequest;
+            const editing = isEditor;
+            fullPointsLoaded = false;
+            document.getElementById('editor-controls').inert = true;
+            mapWrapper.replaceChildren();
             currentMap = mapName;
             pointsData = [];
             suggestionsData = [];
@@ -1984,67 +1993,52 @@
 
             const svgPath = `map/${mapName}/${mapName}.svg`;
             const jsonPath = `map/${mapName}/mapdata.json`;
-            const pointsPath = `/api/points?${new URLSearchParams({ season: currentSeason, map: mapName })}`;
+            const query = new URLSearchParams({ season: currentSeason, map: mapName });
+            // Editor saves and exports require the original, self-contained images.
+            if (!editing) query.set('view', 'markers');
 
-            let availableFloors = [];
-
-            const [response, dataResponse, pointsResponse] = await Promise.all([
-                fetch(svgPath).catch((error) => {
-                    console.error(`Could not load map SVG for ${mapName}`, error);
-                    return null;
-                }),
-                fetch(jsonPath).catch((error) => {
-                    console.error(`Could not load map configuration for ${mapName}`, error);
-                    return null;
-                }),
-                fetch(pointsPath).catch((error) => {
-                    console.error(`Could not load points for ${mapName}`, error);
-                    return null;
-                })
-            ]);
-
-            try {
-                if (!response?.ok) throw new Error('SVG file not found');
-                mapWrapper.innerHTML = await response.text();
-            } catch (error) {
-                mapWrapper.innerHTML = `<div style="padding:20px; text-align:center;"><h2 style="color:var(--btn-danger);">Signal Lost</h2><p>${error.message}</p></div>`;
-                return;
+            async function load(url, format) {
+                const response = await fetch(url, { signal });
+                if (!response.ok) throw new Error(`Could not load ${url}`);
+                return response[format]();
             }
 
-            const svgElement = mapWrapper.querySelector('svg');
-
             try {
-                if (dataResponse?.ok) {
-                    const parsedData = await dataResponse.json();
-                    if (Array.isArray(parsedData)) {
-                        availableIcons = parsedData;
-                    } else {
-                        availableIcons = parsedData.icons || [];
-                        availableFloors = parsedData.floors || [];
-                        maxScale = parsedData.mapScale?.[0] || 0.2;
-                        minScale = parsedData.mapScale?.[1] || 10.0;
-                    }
-                }
-            } catch (e) {}
+                // Pan and zoom can start while a large editor document is in flight.
+                const pointRequest = load('/api/points?' + query, 'json').catch(error => {
+                    if (!signal.aborted) console.error(error);
+                    return null;
+                });
+                const [svg, config] = await Promise.all([
+                    load(svgPath, 'text'),
+                    load(jsonPath, 'json')
+                ]);
+                if (signal.aborted) return;
+                mapWrapper.innerHTML = svg;
+                const svgElement = mapWrapper.querySelector('svg');
+                availableIcons = Array.isArray(config) ? config : config.icons || [];
+                maxScale = config.mapScale?.[0] || 0.2;
+                minScale = config.mapScale?.[1] || 10.0;
 
-            buildIconDropdown();
-            buildLegend();
-            setupMapInteractions(svgElement, availableFloors);
-            setupPanAndZoom(svgElement);
-
-            try {
-                if (pointsResponse?.ok) {
-                    const parsedPoints = await pointsResponse.json();
-                    if (parsedPoints.points) {
-                        pointsData = parsedPoints.points;
-                        pointsData.forEach(pt => renderPointToDOM(pt));
-                        updatePointsVisibility();
-                    }
-                }
-            } catch (e) {}
-
-            setMode('VIEW');
-            updateLegendCounts();
+                buildIconDropdown();
+                buildLegend();
+                setupMapInteractions(svgElement, config.floors || []);
+                setupPanAndZoom(svgElement);
+                setMode('VIEW');
+                const data = await pointRequest;
+                if (signal.aborted) return;
+                if (!Array.isArray(data?.points)) throw new Error('Invalid map points');
+                pointsData = data.points;
+                pointsData.forEach(pt => renderPointToDOM(pt));
+                updatePointsVisibility();
+                updateLegendCounts();
+                fullPointsLoaded = editing;
+                document.getElementById('editor-controls').inert = !editing;
+            } catch (error) {
+                if (signal.aborted) return;
+                console.error(error);
+                mapWrapper.textContent = 'Не удалось загрузить карту. Выберите её ещё раз.';
+            }
         }
 
         function cacheMapSize(svg) {
@@ -2066,6 +2060,8 @@
         }
 
         function changeMap() {
+            mapRequest?.abort();
+            fullPointsLoaded = false;
             closeViewer();
             lightbox.classList.remove('active');
             if (createModal.classList.contains('active')) cancelCreate();
@@ -2666,6 +2662,7 @@
 
             const ro = new ResizeObserver(() => cacheMapSize(svg));
             ro.observe(svg);
+            mapRequest.signal.addEventListener('abort', () => ro.disconnect(), { once: true });
 
             function getSVGPoint(clientX, clientY) {
                 const pt = svg.createSVGPoint();
@@ -2999,7 +2996,11 @@
             viewerAuthorOmit.hidden = !isEditor || !isSuggestion || !author;
 
             if (pointData.image) {
-                viewerContent.innerHTML = `<img src="${pointData.image}" onclick="openLightbox('${pointData.image}')" alt="Reference">`;
+                const image = new Image();
+                image.alt = 'Reference';
+                image.src = pointData.image;
+                image.onclick = () => openLightbox(image.src);
+                viewerContent.replaceChildren(image);
             } else {
                 viewerContent.innerHTML = `<div class="no-image-box">No visual reference</div>`;
             }
@@ -3265,6 +3266,7 @@
                     editorToken = data.token;
                     sessionStorage.setItem(editorTokenKey, editorToken);
                     isEditor = true;
+                    if (currentMap) initMap(currentMap);
                     input.value = '';
                     applyEditorUI();
                     closeEditorLoginOverlay();
