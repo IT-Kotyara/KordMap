@@ -1442,6 +1442,7 @@
                 </div>
                 <button type="button" class="action-btn" id="suggestion-view-toggle" onclick="toggleSuggestionView()">Предложения</button>
                 <div class="suggestion-view" id="suggestion-view" hidden>
+                    <button type="button" class="action-btn" id="deduplicate-submissions" onclick="deduplicateSubmissions()">Удалить дубликаты</button>
                     <div class="legend-header">Точки на карте</div>
                     <div class="options-menu">
                         <label class="option-item">
@@ -2297,9 +2298,58 @@
                 const data = await response.json();
                 suggestionsData = Array.isArray(data.submissions) ? data.submissions : [];
                 renderSuggestions();
+                return true;
             } catch (error) {
                 console.error(error);
                 alert(error.message || 'Ошибка при загрузке предложений');
+                return false;
+            }
+        }
+
+        async function deduplicateSubmissions() {
+            if (!isEditor || !currentMap || !confirm('Удалить повторяющиеся предложения, сохранив первое?')) return;
+
+            const button = document.getElementById('deduplicate-submissions');
+            button.disabled = true;
+            const originalLabel = button.textContent;
+            button.textContent = 'Удаление…';
+            const viewedId = currentViewedPointIsSuggestion ? String(currentViewedPointId) : null;
+            const viewerPosition = {
+                x: Number.parseFloat(viewer.style.left) || window.innerWidth / 2,
+                y: Number.parseFloat(viewer.style.top) || window.innerHeight / 3
+            };
+
+            try {
+                const response = await fetch('/api/submissions/deduplicate', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json; charset=utf-8',
+                        Authorization: `Bearer ${editorToken}`
+                    },
+                    body: JSON.stringify({ season: currentSeason, map: currentMap })
+                });
+                const result = await response.json();
+                if (!response.ok) {
+                    if (response.status === 401) editorLogout();
+                    throw new Error(result.error || 'Не удалось удалить дубликаты');
+                }
+
+                if (!await loadSuggestions()) return;
+                if (viewedId) {
+                    const refreshedSuggestion = suggestionsData.find((item) => String(item.id) === viewedId);
+                    if (refreshedSuggestion) {
+                        showViewer(refreshedSuggestion, viewerPosition.x, viewerPosition.y, true);
+                    } else {
+                        closeViewer();
+                    }
+                }
+                alert(`Удалено дубликатов: ${result.removedCount}`);
+            } catch (error) {
+                console.error(error);
+                alert(error.message || 'Ошибка при удалении дубликатов');
+            } finally {
+                button.disabled = false;
+                button.textContent = originalLabel;
             }
         }
 
