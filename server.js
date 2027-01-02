@@ -181,6 +181,11 @@ app.get('/api/submissions', requireEditor, requireLocation, async (req, res) => 
   res.type('json').send(await store('list', req.location));
 });
 
+app.post('/api/submissions/deduplicate', requireEditor, requireLocation, async (req, res) => {
+  const result = await store('deduplicate', req.location);
+  res.json(result);
+});
+
 function submissionAction(action) {
   return async (req, res) => {
     const { id } = req.params;

@@ -95,6 +95,22 @@ function handle(action, args) {
   const submissions = readJson(file, []);
   if (!Array.isArray(submissions)) throw new Error('Submission store is invalid');
   if (action === 'list') return JSON.stringify({ map, season, submissions });
+  if (action === 'deduplicate') {
+    const seen = new Set();
+    const uniqueSubmissions = submissions.filter(submission => {
+      const signature = JSON.stringify([
+        submission.iconType,
+        submission.details ?? '',
+        submission.image ?? null
+      ]);
+      if (seen.has(signature)) return false;
+      seen.add(signature);
+      return true;
+    });
+    const removedCount = submissions.length - uniqueSubmissions.length;
+    if (removedCount > 0) writeJson(file, uniqueSubmissions);
+    return { ok: true, removedCount };
+  }
 
   const index = submissions.findIndex(item => String(item.id) === id);
   let result;
